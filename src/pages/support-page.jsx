@@ -14,17 +14,17 @@ import { StatTile } from '@/components/ui/stat-tile'
 import { useDocumentTitle } from '@/hooks/use-document-title'
 import { useListFilters } from '@/hooks/use-list-filters'
 import { usePagination } from '@/hooks/use-pagination'
-import { useAtcQuery } from '@/features/atc/atc.queries'
-import { atcToCsv, countPending, distinctAtcVersions, filterAtc } from '@/features/atc/atc.utils'
-import { AtcFilters } from '@/features/atc/components/atc-filters'
-import { AtcMessageCard } from '@/features/atc/components/atc-message-card'
-import { AtcRowActions } from '@/features/atc/components/atc-row-actions'
-import { AtcStatusBadge } from '@/features/atc/components/atc-status-badge'
+import { useSupportMessagesQuery } from '@/features/support/support.queries'
+import { supportMessagesToCsv, countPending, distinctSupportVersions, filterSupportMessages } from '@/features/support/support.utils'
+import { SupportFilters } from '@/features/support/components/support-filters'
+import { SupportMessageCard, SupportSender } from '@/features/support/components/support-message-card'
+import { SupportRowActions } from '@/features/support/components/support-row-actions'
+import { SupportStatusBadge } from '@/features/support/components/support-status-badge'
 import { useLicensesQuery } from '@/features/licenses/licenses.queries'
 import { DEFAULT_PAGE_SIZE } from '@/lib/constants'
 import { downloadCsv, timestampedFilename } from '@/lib/csv'
-import { deviceLabel, normalizeDeviceId } from '@/lib/device-description'
-import { formatDateTime, formatNumber, formatRelative, shortId } from '@/lib/format'
+import { inUseLicensesByDevice, resolveSupportLicense } from '@/lib/license-resolution'
+import { formatDateTime, formatNumber, formatRelative } from '@/lib/format'
 import { toast } from '@/lib/toast'
 import { CheckCircle2, Inbox } from 'lucide-react'
 
@@ -35,30 +35,25 @@ const FILTER_DEFAULTS = { q: '', dispositivo: '', version: '', estado: '', pagin
 export default function SupportPage() {
   useDocumentTitle('Soporte')
   const navigate = useNavigate()
-  const query = useAtcQuery()
+  const query = useSupportMessagesQuery()
   const messages = query.data ?? EMPTY
-  const licenses = useLicensesQuery({ enabled: false })
+  // Las licencias permiten mostrar el médico de cada mensaje (por su código de licencia)
+  const licenses = useLicensesQuery()
   const { filters, setFilter, reset, isDirty } = useListFilters(FILTER_DEFAULTS)
 
-  // Nombre legible del dispositivo a partir de las licencias en cache (sin peticiones extra)
-  const deviceNames = useMemo(() => {
-    const map = new Map()
-    for (const license of licenses.data ?? []) {
-      if (license.device) map.set(normalizeDeviceId(license.device), deviceLabel(license.device_description, null) ?? license.owner_name ?? null)
-    }
-    return map
-  }, [licenses.data])
-  const nameFor = (device) => deviceNames.get(normalizeDeviceId(device)) ?? null
+  // Médico de cada mensaje: por `license_code`; por equipo solo si tiene una única licencia en uso
+  const byDevice = useMemo(() => inUseLicensesByDevice(licenses.data), [licenses.data])
+  const resolutionFor = (message) => resolveSupportLicense(message, licenses.data, Date.now(), byDevice)
 
-  const versions = useMemo(() => distinctAtcVersions(messages), [messages])
-  const filtered = useMemo(() => filterAtc(messages, filters), [messages, filters])
+  const versions = useMemo(() => distinctSupportVersions(messages), [messages])
+  const filtered = useMemo(() => filterSupportMessages(messages, filters), [messages, filters])
   const pending = useMemo(() => countPending(messages), [messages])
   const onPageChange = useCallback((page) => setFilter('pagina', String(page)), [setFilter])
   const pagination = usePagination({ items: filtered, page: Number(filters.pagina) || 1, pageSize: Number(filters.por) || DEFAULT_PAGE_SIZE, onPageChange })
 
   const handleExport = () => {
     if (!filtered.length) return toast.info('No hay mensajes para exportar')
-    downloadCsv(timestampedFilename('soporte'), atcToCsv(filtered))
+    downloadCsv(timestampedFilename('soporte'), supportMessagesToCsv(filtered))
     toast.success(`Exportados ${filtered.length} mensajes`)
   }
 
@@ -75,19 +70,14 @@ export default function SupportPage() {
     },
     {
       key: 'device',
-      header: 'Dispositivo',
+      header: 'Médico',
       hideBelow: 'md',
-      cell: (m) => (
-        <div className="min-w-0 max-w-[14rem]">
-          {nameFor(m.device) && <p className="truncate text-fg">{nameFor(m.device)}</p>}
-          <p className="truncate font-mono text-xs text-fg-subtle">{shortId(m.device, 18)}</p>
-        </div>
-      ),
+      cell: (m) => <SupportSender message={m} resolution={resolutionFor(m)} />,
     },
     { key: 'version', header: 'Versión', hideBelow: 'lg', cell: (m) => <Badge variant="outline">v{m.version}</Badge> },
     { key: 'message', header: 'Mensaje', cell: (m) => <p className="line-clamp-2 max-w-xl text-fg">{m.message}</p> },
-    { key: 'status', header: 'Estado', cell: (m) => <AtcStatusBadge status={m.status} /> },
-    { key: 'actions', header: <span className="sr-only">Acciones</span>, align: 'right', width: 56, cell: (m) => <AtcRowActions message={m} /> },
+    { key: 'status', header: 'Estado', cell: (m) => <SupportStatusBadge status={m.status} /> },
+    { key: 'actions', header: <span className="sr-only">Acciones</span>, align: 'right', width: 56, cell: (m) => <SupportRowActions message={m} /> },
   ]
 
   return (
@@ -109,7 +99,7 @@ export default function SupportPage() {
       </div>
 
       <div className="flex flex-col gap-3">
-        <AtcFilters filters={filters} setFilter={setFilter} reset={reset} isDirty={isDirty} versions={versions} resultCount={filtered.length} />
+        <SupportFilters filters={filters} setFilter={setFilter} reset={reset} isDirty={isDirty} versions={versions} resultCount={filtered.length} />
         <div className="flex justify-end">
           <DataFreshness updatedAt={query.dataUpdatedAt} isFetching={query.isFetching} onRefresh={() => query.refetch()} />
         </div>
@@ -126,7 +116,7 @@ export default function SupportPage() {
             loading={query.isPending}
             caption="Mensajes de soporte"
             onRowClick={(m) => navigate(`/soporte/${m._id}`)}
-            renderCard={(m) => <AtcMessageCard message={m} deviceName={nameFor(m.device)} />}
+            renderCard={(m) => <SupportMessageCard message={m} resolution={resolutionFor(m)} />}
             emptyState={
               isDirty ? (
                 <EmptyState icon={LifeBuoy} title="Sin resultados" description="Ningún mensaje coincide con los filtros." action={<Button variant="outline" onClick={reset}>Limpiar filtros</Button>} />

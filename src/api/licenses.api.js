@@ -44,3 +44,8 @@ export function requestLicenseTerms(id) {
 export function cancelLicenseTermsRequest(id) {
   return http.delete(`/licenses/${id}/terms-request`).then(unwrap)
 }
+
+/** Corrige los datos del médico de una licencia (owner_name obligatorio, 2..120). @returns {Promise<{license: object}>} */
+export function updateLicenseOwner(id, { owner_name, owner_email = '', owner_phone = '', owner_identification = '' }) {
+  return http.patch(`/licenses/${id}/owner`, { owner_name, owner_email, owner_phone, owner_identification }).then(unwrap)
+}

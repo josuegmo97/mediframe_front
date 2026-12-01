@@ -7,25 +7,31 @@ import { DataFreshness } from '@/components/ui/data-freshness'
 import { ErrorState } from '@/components/ui/error-state'
 import { useDocumentTitle } from '@/hooks/use-document-title'
 import { useAuth } from '@/features/auth/auth-provider'
-import { deviceModels, licensesPerMonth, recentSyncs, statusDistribution, versionsInUse } from '@/features/dashboard/analytics'
-import { ExpiringLicensesCard } from '@/features/dashboard/components/expiring-licenses-card'
-import { HorizontalBarsChart } from '@/features/dashboard/components/horizontal-bars-chart'
-import { LicenseStatsTiles } from '@/features/dashboard/components/license-stats-tiles'
-import { LicenseStatusChart } from '@/features/dashboard/components/license-status-chart'
-import { LicensesPerMonthChart } from '@/features/dashboard/components/licenses-per-month-chart'
-import { RecentSyncsCard } from '@/features/dashboard/components/recent-syncs-card'
-import { UserStatsTiles } from '@/features/dashboard/components/user-stats-tiles'
+import { HorizontalBarsChart } from '@/components/charts/horizontal-bars-chart'
+import { useActivitySummaryQuery } from '@/features/activity/activity.queries'
+import { ActivityChart } from '@/features/activity/components/activity-chart'
+import { ActivityStatTiles } from '@/features/activity/components/activity-stat-tiles'
 import { WelcomeBanner } from '@/features/dashboard/components/welcome-banner'
+import { InstallationStatTiles } from '@/features/installations/components/installation-stat-tiles'
+import { LiveAdoptionCard } from '@/features/installations/components/live-adoption-card'
+import { RecentActivityCard } from '@/features/installations/components/recent-activity-card'
+import { useInstallationsQuery } from '@/features/installations/installations.queries'
+import { liveAdoption, recentlyActive, versionsInUse } from '@/features/installations/installations.utils'
+import { ExpiringLicensesCard } from '@/features/licenses/components/expiring-licenses-card'
+import { LicenseStatTiles } from '@/features/licenses/components/license-stat-tiles'
+import { LicenseStatusChart } from '@/features/licenses/components/license-status-chart'
+import { LicensesPerMonthChart } from '@/features/licenses/components/licenses-per-month-chart'
+import { deviceModels, licensesPerMonth, statusDistribution } from '@/features/licenses/licenses.analytics'
 import { useLicenseStatsQuery, useLicensesQuery } from '@/features/licenses/licenses.queries'
 import { AccountSummaryCard } from '@/features/profile/components/account-summary-card'
-import { UsageStatTiles } from '@/features/usage/components/usage-stat-tiles'
-import { useUsageQuery } from '@/features/usage/usage.queries'
+import { UserStatTiles } from '@/features/users/components/user-stat-tiles'
 import { useUserStatsQuery } from '@/features/users/users.queries'
 import { VoiceReportStatTiles } from '@/features/voice-reports/components/voice-report-stat-tiles'
 import { useVoiceReportDevicesQuery } from '@/features/voice-reports/voice-reports.queries'
 import { computeVoiceStats, mergeVoiceDevices } from '@/features/voice-reports/voice-reports.utils'
 
 const EMPTY = []
+const ACTIVITY_PARAMS = { days: 30 }
 
 function SectionTitle({ children, action }) {
   return (
@@ -58,28 +64,31 @@ function AdminDashboard({ user }) {
   const userStats = useUserStatsQuery()
   const licenseStats = useLicenseStatsQuery()
   const licensesQuery = useLicensesQuery()
-  const usageQuery = useUsageQuery()
+  const installationsQuery = useInstallationsQuery()
+  const activityQuery = useActivitySummaryQuery(ACTIVITY_PARAMS)
   const voiceQuery = useVoiceReportDevicesQuery()
 
   const licenses = licensesQuery.data ?? EMPTY
-  const usageItems = usageQuery.data?.items ?? EMPTY
+  const installationItems = installationsQuery.data?.items ?? EMPTY
 
   const perMonth = useMemo(() => licensesPerMonth(licenses), [licenses])
   const distribution = useMemo(() => statusDistribution(licenses), [licenses])
-  const versions = useMemo(() => versionsInUse(usageItems, licenses), [usageItems, licenses])
+  const versions = useMemo(() => versionsInUse(installationItems, licenses), [installationItems, licenses])
   const models = useMemo(() => deviceModels(licenses), [licenses])
-  const syncs = useMemo(() => recentSyncs(usageItems, 6), [usageItems])
+  const recent = useMemo(() => recentlyActive(installationItems, 6), [installationItems])
+  const live = useMemo(() => liveAdoption(installationItems), [installationItems])
   const voiceStats = useMemo(() => (voiceQuery.data ? computeVoiceStats(mergeVoiceDevices(voiceQuery.data, licenses), voiceQuery.data.stats) : undefined), [voiceQuery.data, licenses])
 
   const pendingUsers = userStats.data?.inactive ?? 0
-  const allFailed = [userStats, licenseStats, licensesQuery, usageQuery].every((q) => q.isError && !q.data)
-  const lastUpdated = Math.max(licensesQuery.dataUpdatedAt || 0, licenseStats.dataUpdatedAt || 0, usageQuery.dataUpdatedAt || 0) || undefined
-  const isFetching = licensesQuery.isFetching || licenseStats.isFetching || usageQuery.isFetching || userStats.isFetching || voiceQuery.isFetching
+  const allFailed = [userStats, licenseStats, licensesQuery, installationsQuery].every((q) => q.isError && !q.data)
+  const lastUpdated = Math.max(licensesQuery.dataUpdatedAt || 0, licenseStats.dataUpdatedAt || 0, installationsQuery.dataUpdatedAt || 0) || undefined
+  const isFetching = licensesQuery.isFetching || licenseStats.isFetching || installationsQuery.isFetching || activityQuery.isFetching || userStats.isFetching || voiceQuery.isFetching
   const refreshAll = () => {
     userStats.refetch()
     licenseStats.refetch()
     licensesQuery.refetch()
-    usageQuery.refetch()
+    installationsQuery.refetch()
+    activityQuery.refetch()
     voiceQuery.refetch()
   }
 
@@ -114,7 +123,7 @@ function AdminDashboard({ user }) {
 
       <section className="space-y-3">
         <SectionTitle>Licencias</SectionTitle>
-        <LicenseStatsTiles stats={licenseStats.data?.stats} loading={licenseStats.isPending} />
+        <LicenseStatTiles stats={licenseStats.data?.stats} loading={licenseStats.isPending} />
       </section>
 
       <section className="grid gap-6 lg:grid-cols-3">
@@ -126,7 +135,7 @@ function AdminDashboard({ user }) {
 
       <section className="grid gap-6 lg:grid-cols-2">
         <ExpiringLicensesCard expiring={licenseStats.data?.expiringLicenses} licenses={licenses} loading={licenseStats.isPending} />
-        <RecentSyncsCard items={syncs} loading={usageQuery.isPending} />
+        <RecentActivityCard items={recent} loading={installationsQuery.isPending} />
       </section>
 
       <section className="space-y-3">
@@ -137,13 +146,36 @@ function AdminDashboard({ user }) {
             </Button>
           }
         >
-          Telemetría
+          Instalaciones
         </SectionTitle>
-        <UsageStatTiles stats={usageQuery.data?.stats} loading={usageQuery.isPending} />
+        <InstallationStatTiles stats={installationsQuery.data?.stats} loading={installationsQuery.isPending} />
+      </section>
+
+      <section className="space-y-3">
+        <SectionTitle
+          action={
+            <Button asChild variant="link" size="sm" className="h-auto p-0">
+              <Link to="/actividad">Ver actividad</Link>
+            </Button>
+          }
+        >
+          Actividad · últimos 30 días
+        </SectionTitle>
+        {activityQuery.isError && !activityQuery.data ? (
+          <ErrorState error={activityQuery.error} onRetry={() => activityQuery.refetch()} />
+        ) : (
+          <>
+            <ActivityStatTiles summary={activityQuery.data} loading={activityQuery.isPending} />
+            <div className="grid gap-6 lg:grid-cols-3">
+              <ActivityChart summary={activityQuery.data} loading={activityQuery.isPending} className="lg:col-span-2" />
+              <LiveAdoptionCard adoption={live} total={installationItems.length} loading={installationsQuery.isPending} />
+            </div>
+          </>
+        )}
       </section>
 
       <section className="grid gap-6 lg:grid-cols-2">
-        <HorizontalBarsChart title="Versiones de la app en uso" description="Instalaciones por versión reportada" data={versions} loading={usageQuery.isPending && licensesQuery.isPending} emptyDescription="Sin instalaciones activas todavía." seriesName="Instalaciones" rowLabel="Versión" />
+        <HorizontalBarsChart title="Versiones de la app en uso" description="Instalaciones por versión reportada" data={versions} loading={installationsQuery.isPending && licensesQuery.isPending} emptyDescription="Sin instalaciones activas todavía." seriesName="Instalaciones" rowLabel="Versión" />
         <HorizontalBarsChart title="Equipos" description="Modelos de Mac con licencia activada" data={models} loading={licensesQuery.isPending} emptyDescription="Aún no hay licencias activadas." seriesName="Licencias" rowLabel="Modelo" />
       </section>
 
@@ -172,7 +204,7 @@ function AdminDashboard({ user }) {
         >
           Usuarios del panel
         </SectionTitle>
-        <UserStatsTiles stats={userStats.data} loading={userStats.isPending} />
+        <UserStatTiles stats={userStats.data} loading={userStats.isPending} />
       </section>
     </div>
   )

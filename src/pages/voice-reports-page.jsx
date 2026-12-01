@@ -28,6 +28,8 @@ import { DEFAULT_PAGE_SIZE } from '@/lib/constants'
 import { downloadCsv, timestampedFilename } from '@/lib/csv'
 import { formatNumber, formatRelative, formatUsd, formatUtcDate, shortId } from '@/lib/format'
 import { formatLicenseCode } from '@/lib/license-code'
+import { isLicenseAmbiguous } from '@/lib/license-resolution'
+import { DoctorName } from '@/features/licenses/components/doctor-name'
 import { toast } from '@/lib/toast'
 
 const EMPTY = []
@@ -71,10 +73,12 @@ export default function VoiceReportsPage() {
       header: 'Licencia',
       hideBelow: 'md',
       cell: (item) =>
-        item.license ? (
-          <div className="min-w-0">
-            <p className="truncate text-fg">{item.license.owner_name || 'Sin nombre'}</p>
-            <p className="truncate font-mono text-xs text-fg-subtle">{formatLicenseCode(item.license.code)}</p>
+        item.license || isLicenseAmbiguous(item) ? (
+          <div className="min-w-0 max-w-[16rem]">
+            <p className="truncate text-fg">
+              <DoctorName entity={item} />
+            </p>
+            {item.license && <p className="truncate font-mono text-xs text-fg-subtle">{formatLicenseCode(item.license.code)}</p>}
           </div>
         ) : (
           <Badge variant="warning" dot>

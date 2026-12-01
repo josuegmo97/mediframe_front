@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import * as usersApi from '@/api/users.api'
+import * as profileApi from '@/api/profile.api'
 import { useAuth } from '@/features/auth/auth-provider'
 import { qk } from '@/lib/query-keys'
 
@@ -8,7 +8,7 @@ export function useUpdateProfile() {
   const { setUser } = useAuth()
   return useMutation({
     meta: { silent: true },
-    mutationFn: (payload) => usersApi.updateProfile(payload),
+    mutationFn: (payload) => profileApi.updateProfile(payload),
     onSuccess: ({ user }) => {
       if (user) setUser(user)
       // El listado de usuarios (si está en cache) queda marcado como obsoleto sin refetch inmediato

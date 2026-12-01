@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { KeyRound, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { CopyButton } from '@/components/ui/copy-button'
@@ -8,14 +8,16 @@ import { ErrorState } from '@/components/ui/error-state'
 import { PageHeader } from '@/components/ui/page-header'
 import { PageSkeleton } from '@/components/layout/page-skeleton'
 import { useDocumentTitle } from '@/hooks/use-document-title'
-import { useAtcQuery } from '@/features/atc/atc.queries'
+import { useSupportMessagesQuery } from '@/features/support/support.queries'
+import { supportMessagesForLicense } from '@/features/support/support.utils'
+import { EditOwnerDialog } from '@/features/licenses/components/edit-owner-dialog'
 import { DeleteLicenseDialog } from '@/features/licenses/components/delete-license-dialog'
 import { LicenseDetailSections } from '@/features/licenses/components/license-detail-sections'
+import { useInstallationsQuery } from '@/features/installations/installations.queries'
 import { LicenseStatusBadge } from '@/features/licenses/components/license-status-badge'
-import { useLicenseQuery } from '@/features/licenses/licenses.queries'
-import { useUsageQuery } from '@/features/usage/usage.queries'
+import { useLicenseQuery, useLicensesQuery } from '@/features/licenses/licenses.queries'
 import { LICENSE_STATUS } from '@/lib/constants'
-import { normalizeDeviceId } from '@/lib/device-description'
+import { resolveLicenseInstallation } from '@/lib/license-resolution'
 import { effectiveLicenseStatus, formatLicenseCode } from '@/lib/license-code'
 
 export default function LicenseDetailPage() {
@@ -25,14 +27,28 @@ export default function LicenseDetailPage() {
   const license = query.data
   useDocumentTitle(license ? `Licencia ${formatLicenseCode(license.code)}` : 'Licencia')
   const [deleting, setDeleting] = useState(false)
+  // `?editar=medico` (enlace desde el detalle de una instalación) abre la edición del médico
+  const [searchParams, setSearchParams] = useSearchParams()
+  const editingOwner = searchParams.get('editar') === 'medico'
+  const setEditingOwner = (open) =>
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev)
+        if (open) next.set('editar', 'medico')
+        else next.delete('editar')
+        return next
+      },
+      { replace: true }
+    )
 
   // Datos relacionados solo desde cache (enabled:false): no se gastan peticiones extra
-  const usage = useUsageQuery({ enabled: false })
-  const atc = useAtcQuery({ enabled: false })
+  const installations = useInstallationsQuery({ enabled: false })
+  const support = useSupportMessagesQuery({ enabled: false })
+  const licenses = useLicensesQuery({ enabled: false })
 
-  const deviceKey = license?.device ? normalizeDeviceId(license.device) : null
-  const usageItem = useMemo(() => (deviceKey ? usage.data?.items?.find((item) => normalizeDeviceId(item.device_id) === deviceKey) ?? null : null), [usage.data, deviceKey])
-  const atcMessages = useMemo(() => (deviceKey && atc.data ? atc.data.filter((message) => normalizeDeviceId(message.device) === deviceKey) : []), [atc.data, deviceKey])
+  // Un Mac puede tener varias cuentas con licencias distintas: nunca se asume "la instalación del equipo"
+  const usage = useMemo(() => resolveLicenseInstallation(license, installations.data?.items), [license, installations.data])
+  const supportForLicense = useMemo(() => supportMessagesForLicense(support.data, license, licenses.data), [support.data, license, licenses.data])
 
   if (query.isPending) return <PageSkeleton />
 
@@ -67,8 +83,17 @@ export default function LicenseDetailPage() {
         }
       />
 
-      <LicenseDetailSections license={license} usageItem={usageItem} atcMessages={atcMessages} atcLoaded={Boolean(atc.data)} />
+      <LicenseDetailSections
+        license={license}
+        usage={usage}
+        installationsLoaded={Boolean(installations.data)}
+        supportMessages={supportForLicense.messages}
+        unattributedSupport={supportForLicense.unattributed}
+        supportLoaded={Boolean(support.data)}
+        onEditOwner={() => setEditingOwner(true)}
+      />
 
+      <EditOwnerDialog license={license} open={editingOwner} onOpenChange={setEditingOwner} />
       <DeleteLicenseDialog license={license} open={deleting} onOpenChange={setDeleting} onDeleted={() => navigate('/licencias', { replace: true })} />
     </div>
   )

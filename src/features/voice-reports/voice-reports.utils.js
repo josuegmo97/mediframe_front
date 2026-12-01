@@ -2,8 +2,8 @@ import { VOICE_REPORT_REASON_LABEL, VOICE_REPORT_STATE_META } from '@/lib/consta
 import { toCsv } from '@/lib/csv'
 import { deviceLabel, normalizeDeviceId } from '@/lib/device-description'
 import { formatDateTime, shortId } from '@/lib/format'
-import { effectiveLicenseStatus, licenseCodeMatches } from '@/lib/license-code'
-import { LICENSE_STATUS } from '@/lib/constants'
+import { licenseCodeMatches } from '@/lib/license-code'
+import { candidateNames, inUseLicensesByDevice, isLicenseAmbiguous, ownerName } from '@/lib/license-resolution'
 
 const normalize = (value) => String(value ?? '').toLowerCase()
 
@@ -22,14 +22,38 @@ export function filterVoiceReportDevices(items, { q = '', estado = '', habilitad
       licenseCodeMatches(license.code, query) ||
       normalize(license.owner_name).includes(query) ||
       normalize(license.owner_email).includes(query) ||
-      normalize(deviceLabel(license.device_description, '')).includes(query)
+      normalize(deviceLabel(license.device_description, '')).includes(query) ||
+      candidateNames(item).some((name) => normalize(name).includes(query))
     )
   })
 }
 
-/** Etiqueta legible: modelo · equipo, o el id acortado. */
+/** Etiqueta legible del Mac (el dictado es por equipo): modelo · nombre del equipo, o el id acortado. */
 export function voiceDeviceLabel(item) {
-  return deviceLabel(item?.license?.device_description, null) ?? shortId(item?.device_id, 13)
+  const description = (item?.license ?? item?.licenses?.[0])?.device_description
+  return deviceLabel(description, null) ?? shortId(item?.device_id, 13)
+}
+
+const licenseSnapshot = (license) => ({
+  id: license._id ?? license.id ?? null,
+  code: license.code,
+  owner_name: license.owner_name || '',
+  owner_email: license.owner_email || '',
+  device_description: license.device_description || '',
+  status: license.status,
+  expired_at: license.expired_at,
+  version: license.version || '',
+})
+
+/**
+ * El backend vincula el dictado a "la licencia del equipo", pero varias cuentas del mismo Mac
+ * pueden tener licencias de médicos distintos. Si el equipo tiene más de una en uso (según la
+ * lista de licencias), no se muestra ninguna: `license_ambiguous` con las candidatas.
+ */
+export function annotateVoiceDevice(item, byDevice) {
+  const candidates = byDevice?.get(normalizeDeviceId(item?.device_id)) ?? []
+  if (candidates.length > 1) return { ...item, license: null, licenses: candidates.map(licenseSnapshot), license_ambiguous: true }
+  return item
 }
 
 export function stateMeta(state) {
@@ -54,9 +78,9 @@ export function quotaLabel(quota) {
 export function voiceReportDevicesToCsv(items) {
   return toCsv(items, [
     { header: 'DISPOSITIVO', accessor: 'device_id' },
-    { header: 'EQUIPO', accessor: (i) => deviceLabel(i.license?.device_description, '') },
-    { header: 'LICENCIA', accessor: (i) => i.license?.code ?? '' },
-    { header: 'PROPIETARIO', accessor: (i) => i.license?.owner_name ?? '' },
+    { header: 'EQUIPO', accessor: (i) => deviceLabel((i.license ?? i.licenses?.[0])?.device_description, '') },
+    { header: 'LICENCIA', accessor: (i) => (isLicenseAmbiguous(i) ? 'Varias' : i.license?.code ?? '') },
+    { header: 'MÉDICO', accessor: (i) => (isLicenseAmbiguous(i) ? candidateNames(i).join(' / ') : ownerName(i.license) ?? '') },
     { header: 'ESTADO', accessor: (i) => stateMeta(i.state).label },
     { header: 'MOTIVO', accessor: (i) => reasonLabel(i.reason_code) ?? '' },
     { header: 'HABILITADO', accessor: (i) => (i.enabled ? 'Sí' : 'No') },
@@ -86,15 +110,16 @@ export function mergeVoiceDevices(voiceData, licenses) {
   const items = voiceData?.items ?? []
   const settings = voiceData?.settings
   if (!settings || !licenses?.length) return items
+  const byDevice = inUseLicensesByDevice(licenses)
+  const annotated = items.map((item) => annotateVoiceDevice(item, byDevice))
   const known = new Set(items.map((i) => normalizeDeviceId(i.device_id)))
   const extra = []
-  for (const license of licenses) {
-    const deviceId = normalizeDeviceId(license.device)
+  for (const [deviceId, candidates] of byDevice.entries()) {
     if (!deviceId || deviceId === 'UNKNOWN DEVICE' || known.has(deviceId)) continue
-    if (effectiveLicenseStatus(license) !== LICENSE_STATUS.IN_USE) continue
     known.add(deviceId)
     const enabled = Boolean(settings.default_device_enabled)
     const state = !settings.enabled ? ['hidden', 'FEATURE_DISABLED'] : !enabled ? ['hidden', 'DEVICE_NOT_ALLOWED'] : ['available', null]
+    const ambiguous = candidates.length > 1
     extra.push({
       device_id: deviceId,
       enabled,
@@ -106,21 +131,16 @@ export function mergeVoiceDevices(voiceData, licenses) {
       reason_code: state[1],
       quota: { limit: settings.default_limit ?? null, used: 0, remaining: settings.default_limit ?? null, period: settings.period, resets_at: voiceData.period?.resets_at ?? null },
       period_usage: { ...EMPTY_USAGE },
-      license: {
-        code: license.code,
-        owner_name: license.owner_name || '',
-        owner_email: license.owner_email || '',
-        device_description: license.device_description || '',
-        status: license.status,
-        expired_at: license.expired_at,
-        version: license.version || '',
-      },
+      // Mac compartido con varias licencias en uso: no se elige ninguna
+      license: ambiguous ? null : licenseSnapshot(candidates[0]),
+      licenses: candidates.map(licenseSnapshot),
+      license_ambiguous: ambiguous,
       updated_at: null,
       synthetic: true,
     })
   }
   extra.sort((a, b) => a.device_id.localeCompare(b.device_id))
-  return [...items, ...extra]
+  return [...annotated, ...extra]
 }
 
 /** Recalcula los contadores de dispositivos sobre la lista fusionada; los totales de consumo vienen del backend. */

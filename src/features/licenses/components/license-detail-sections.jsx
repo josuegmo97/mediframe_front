@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { Activity, LifeBuoy, MonitorSmartphone, User } from 'lucide-react'
+import { Activity, LifeBuoy, MonitorSmartphone, User, UserCog } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { DescriptionList } from '@/components/ui/description-list'
@@ -8,8 +8,25 @@ import { parseDeviceDescription } from '@/lib/device-description'
 import { formatDate, formatDateTime, formatNumber, formatRelative, shortId } from '@/lib/format'
 import { effectiveLicenseStatus, licenseDaysRemaining } from '@/lib/license-code'
 import { approximateActivationDate, createdByLabel } from '../licenses.utils'
-import { AtcStatusBadge } from '@/features/atc/components/atc-status-badge'
-import { LicenseAccessCard } from './license-access-card'
+import { LiveStatusBadge } from '@/features/installations/components/live-status-badge'
+import { DoctorName } from './doctor-name'
+import { installationKeyOf, installationPath } from '@/lib/installation-key'
+import { lastActivity, liveStatus, recentEventCount } from '@/features/installations/installations.utils'
+import { SupportStatusBadge } from '@/features/support/components/support-status-badge'
+import { LicenseAccessCard } from '@/features/license-access/components/license-access-card'
+
+/** Mensajes viejos (sin código de licencia) de un Mac con varias licencias: no se atribuyen. */
+function UnattributedSupport({ count, device }) {
+  return (
+    <>
+      {' '}
+      {formatNumber(count)} {count === 1 ? 'mensaje' : 'mensajes'} de este equipo sin licencia identificada (Mac con varias licencias).{' '}
+      <Link to={`/soporte?dispositivo=${encodeURIComponent(device)}`} className="text-primary underline-offset-2 hover:underline">
+        Ver
+      </Link>
+    </>
+  )
+}
 
 function VigenciaCard({ license }) {
   const status = effectiveLicenseStatus(license)
@@ -54,7 +71,61 @@ function VigenciaCard({ license }) {
   )
 }
 
-export function LicenseDetailSections({ license, usageItem, atcMessages, atcLoaded }) {
+/** Contadores, estado de Live y última actividad de la instalación vinculada. */
+function InstallationUsage({ installation }) {
+  const last = lastActivity(installation)
+  return (
+    <div className="space-y-4">
+      <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {[
+          ['Pacientes', installation.patients],
+          ['Historias', installation.histories],
+          ['Usuarios', installation.users],
+          ['PDF', installation.pdf],
+        ].map(([label, value]) => (
+          <div key={label} className="rounded-lg bg-surface-2 p-3">
+            <dt className="text-xs text-fg-muted">{label}</dt>
+            <dd className="text-xl font-semibold text-fg">{formatNumber(value)}</dd>
+          </div>
+        ))}
+      </dl>
+      <DescriptionList
+        items={[
+          { label: 'MediFrame Live', value: liveStatus(installation) ? <LiveStatusBadge item={installation} /> : null },
+          { label: 'Eventos 30 días', value: formatNumber(recentEventCount(installation)) },
+          { label: 'Última actividad', value: last.at ? `${last.label} · ${formatRelative(last.at)}` : null },
+          { label: 'Versión de la app', value: installation.version },
+        ]}
+      />
+      <Button asChild variant="link" size="sm" className="h-auto p-0">
+        <Link to={installationPath(installation)}>Ver instalación</Link>
+      </Button>
+    </div>
+  )
+}
+
+/** Instalaciones del equipo cuando no se puede saber cuál usa la licencia (Mac compartido). */
+function AmbiguousUsage({ candidates }) {
+  return (
+    <div className="space-y-3">
+      <p className="text-sm text-fg-muted">Este equipo tiene {formatNumber(candidates.length)} cuentas con MediFrame y aún no se sabe cuál usa esta licencia. Ninguna se asigna para no mezclar médicos.</p>
+      <ul className="divide-y divide-border rounded-lg border border-border">
+        {candidates.map((item) => (
+          <li key={installationKeyOf(item)}>
+            <Link to={installationPath(item)} className="flex items-center justify-between gap-3 px-3 py-2 text-sm transition-colors hover:bg-surface-2">
+              <span className="min-w-0 truncate text-fg">
+                <DoctorName entity={item} />
+              </span>
+              <span className="shrink-0 text-xs text-fg-subtle">Último envío {formatRelative(item.received_at)}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+export function LicenseDetailSections({ license, usage, installationsLoaded, supportMessages, unattributedSupport = 0, supportLoaded, onEditOwner }) {
   const status = effectiveLicenseStatus(license)
   const activated = status !== LICENSE_STATUS.AVAILABLE
   const device = parseDeviceDescription(license.device_description)
@@ -84,13 +155,18 @@ export function LicenseDetailSections({ license, usageItem, atcMessages, atcLoad
 
       <Card>
         <CardHeader className="flex-row items-center gap-3">
-          <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-accent/20 text-fg-muted">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-accent/20 text-fg-muted">
             <User className="h-4 w-4" aria-hidden="true" />
           </span>
-          <div>
-            <CardTitle>Propietario</CardTitle>
-            <CardDescription>Datos enviados por la app al activar.</CardDescription>
+          <div className="min-w-0 flex-1">
+            <CardTitle>Médico</CardTitle>
+            <CardDescription>{license.owner_edited_at ? `Editado manualmente el ${formatDateTime(license.owner_edited_at)}.` : 'Datos enviados por la app al activar.'}</CardDescription>
           </div>
+          {activated && onEditOwner && (
+            <Button variant="outline" size="sm" leftIcon={<UserCog />} onClick={onEditOwner} className="shrink-0" aria-label="Editar datos del médico" title="Editar datos del médico">
+              Editar
+            </Button>
+          )}
         </CardHeader>
         <CardContent>
           {activated ? (
@@ -151,37 +227,19 @@ export function LicenseDetailSections({ license, usageItem, atcMessages, atcLoad
                 <Activity className="h-4 w-4" aria-hidden="true" />
               </span>
               <div>
-                <CardTitle>Telemetría</CardTitle>
-                <CardDescription>Contadores reportados por esta instalación.</CardDescription>
+                <CardTitle>Uso de la app</CardTitle>
+                <CardDescription>Contadores y actividad de la cuenta que usa esta licencia.</CardDescription>
               </div>
             </CardHeader>
             <CardContent>
-              {usageItem ? (
-                <div className="space-y-4">
-                  <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                    {[
-                      ['Pacientes', usageItem.patients],
-                      ['Historias', usageItem.histories],
-                      ['Usuarios', usageItem.users],
-                      ['PDF', usageItem.pdf],
-                    ].map(([label, value]) => (
-                      <div key={label} className="rounded-lg bg-surface-2 p-3">
-                        <dt className="text-xs text-fg-muted">{label}</dt>
-                        <dd className="text-xl font-semibold text-fg">{formatNumber(value)}</dd>
-                      </div>
-                    ))}
-                  </dl>
-                  <p className="text-xs text-fg-subtle">
-                    Última sincronización {formatRelative(usageItem.received_at)} · versión {usageItem.version}
-                  </p>
-                  <Button asChild variant="link" size="sm" className="h-auto p-0">
-                    <Link to={`/instalaciones/${encodeURIComponent(license.device)}`}>Ver instalación</Link>
-                  </Button>
-                </div>
+              {usage?.installation ? (
+                <InstallationUsage installation={usage.installation} />
+              ) : usage?.ambiguous ? (
+                <AmbiguousUsage candidates={usage.candidates} />
               ) : (
                 <p className="text-sm text-fg-muted">
-                  No hay telemetría guardada para este dispositivo.{' '}
-                  <Link to="/instalaciones" className="text-primary underline-offset-2 hover:underline">
+                  {installationsLoaded ? 'No hay datos de uso para esta licencia.' : 'Abre Instalaciones para cargar los datos de uso.'}{' '}
+                  <Link to={`/instalaciones?q=${encodeURIComponent(license.code)}`} className="text-primary underline-offset-2 hover:underline">
                     Ver instalaciones
                   </Link>
                 </p>
@@ -196,34 +254,42 @@ export function LicenseDetailSections({ license, usageItem, atcMessages, atcLoad
               </span>
               <div>
                 <CardTitle>Soporte</CardTitle>
-                <CardDescription>Mensajes enviados desde este dispositivo.</CardDescription>
+                <CardDescription>Mensajes enviados por los usuarios de esta licencia.</CardDescription>
               </div>
             </CardHeader>
             <CardContent>
-              {!atcLoaded ? (
+              {!supportLoaded ? (
                 <Button asChild variant="outline" size="sm">
-                  <Link to={`/soporte?dispositivo=${encodeURIComponent(license.device)}`}>Ver mensajes de este dispositivo</Link>
+                  <Link to={`/soporte?dispositivo=${encodeURIComponent(license.device)}`}>Ver mensajes de este equipo</Link>
                 </Button>
-              ) : atcMessages.length === 0 ? (
-                <p className="text-sm text-fg-muted">Este dispositivo no ha enviado mensajes de soporte.</p>
+              ) : supportMessages.length === 0 ? (
+                <p className="text-sm text-fg-muted">
+                  No hay mensajes de soporte de esta licencia.
+                  {unattributedSupport > 0 && <UnattributedSupport count={unattributedSupport} device={license.device} />}
+                </p>
               ) : (
                 <ul className="divide-y divide-border">
-                  {atcMessages.slice(0, 5).map((message) => (
+                  {supportMessages.slice(0, 5).map((message) => (
                     <li key={message._id} className="py-2.5 first:pt-0 last:pb-0">
                       <Link to={`/soporte/${message._id}`} className="group block rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50">
                         <div className="flex items-center justify-between gap-2">
                           <span className="text-xs text-fg-subtle">{formatDateTime(message.created_at)}</span>
-                          <AtcStatusBadge status={message.status} />
+                          <SupportStatusBadge status={message.status} />
                         </div>
                         <p className="mt-1 line-clamp-2 text-sm text-fg group-hover:text-primary">{message.message}</p>
                       </Link>
                     </li>
                   ))}
-                  {atcMessages.length > 5 && (
+                  {supportMessages.length > 5 && (
                     <li className="pt-2.5">
                       <Link to={`/soporte?dispositivo=${encodeURIComponent(license.device)}`} className="text-sm text-primary underline-offset-2 hover:underline">
-                        Ver los {atcMessages.length} mensajes ({shortId(license.device)})
+                        Ver los mensajes del equipo ({shortId(license.device)})
                       </Link>
+                    </li>
+                  )}
+                  {unattributedSupport > 0 && (
+                    <li className="pt-2.5 text-sm text-fg-muted">
+                      <UnattributedSupport count={unattributedSupport} device={license.device} />
                     </li>
                   )}
                 </ul>

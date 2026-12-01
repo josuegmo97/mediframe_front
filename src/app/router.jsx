@@ -16,6 +16,7 @@ const PausedLicensesPage = lazy(() => import('@/pages/paused-licenses-page'))
 const LicenseTermsPage = lazy(() => import('@/pages/license-terms-page'))
 const InstallationsPage = lazy(() => import('@/pages/installations-page'))
 const InstallationDetailPage = lazy(() => import('@/pages/installation-detail-page'))
+const ActivityPage = lazy(() => import('@/pages/activity-page'))
 const SupportPage = lazy(() => import('@/pages/support-page'))
 const SupportDetailPage = lazy(() => import('@/pages/support-detail-page'))
 const ContactsPage = lazy(() => import('@/pages/contacts-page'))
@@ -45,13 +46,14 @@ export const router = createBrowserRouter([
           {
             element: <RequireAdmin />,
             children: [
-              { path: 'usuarios', element: <UsersPage />, handle: { title: 'Usuarios' } },
+              { path: 'usuarios', element: <UsersPage />, handle: { title: 'Usuarios del panel' } },
               { path: 'licencias', element: <LicensesPage />, handle: { title: 'Licencias' } },
               { path: 'licencias/:id', element: <LicenseDetailPage />, handle: { title: 'Detalle de licencia' } },
               { path: 'licencias-en-pausa', element: <PausedLicensesPage />, handle: { title: 'Licencias en pausa' } },
               { path: 'terminos', element: <LicenseTermsPage />, handle: { title: 'Términos y condiciones' } },
               { path: 'instalaciones', element: <InstallationsPage />, handle: { title: 'Instalaciones' } },
-              { path: 'instalaciones/:deviceId', element: <InstallationDetailPage />, handle: { title: 'Detalle de instalación' } },
+              { path: 'instalaciones/:installationKey', element: <InstallationDetailPage />, handle: { title: 'Detalle de instalación' } },
+              { path: 'actividad', element: <ActivityPage />, handle: { title: 'Actividad' } },
               { path: 'soporte', element: <SupportPage />, handle: { title: 'Soporte' } },
               { path: 'soporte/:id', element: <SupportDetailPage />, handle: { title: 'Mensaje de soporte' } },
               { path: 'contactos', element: <ContactsPage />, handle: { title: 'Contactos' } },

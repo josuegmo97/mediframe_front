@@ -102,3 +102,27 @@ export function formatBytes(bytes) {
   if (value < 1024 ** 2) return `${new Intl.NumberFormat('es', { maximumFractionDigits: 1 }).format(value / 1024)} KB`
   return `${new Intl.NumberFormat('es', { maximumFractionDigits: 1 }).format(value / 1024 ** 2)} MB`
 }
+
+/** Segundos → duración breve redondeada a minutos: "45 s", "5 min", "1 h 05 min". */
+export function formatShortDuration(seconds) {
+  if (seconds == null || !Number.isFinite(Number(seconds))) return EMPTY
+  const total = Math.max(0, Math.round(Number(seconds)))
+  if (total < 60) return `${total} s`
+  const minutes = Math.round(total / 60)
+  if (minutes < 60) return `${minutes} min`
+  return `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, '0')} min`
+}
+
+/** Megabytes → "350 MB" o "1,5 GB". */
+export function formatMegabytes(mb) {
+  if (mb == null || !Number.isFinite(Number(mb))) return EMPTY
+  const value = Number(mb)
+  const fmt = (n) => new Intl.NumberFormat('es', { maximumFractionDigits: 1 }).format(n)
+  return value >= 1024 ? `${fmt(value / 1024)} GB` : `${fmt(value)} MB`
+}
+
+/** Gigabytes → "210,4 GB". */
+export function formatGigabytes(gb) {
+  if (gb == null || !Number.isFinite(Number(gb))) return EMPTY
+  return `${new Intl.NumberFormat('es', { maximumFractionDigits: 1 }).format(Number(gb))} GB`
+}

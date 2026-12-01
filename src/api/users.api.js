@@ -19,24 +19,7 @@ export function getUserStats() {
   return http.get('/users/stats').then(unwrap)
 }
 
-export function getUser(id) {
-  return http.get(`/users/${id}`).then(unwrap)
-}
-
 /** `status`/`role` se envían siempre como números (el backend rechaza strings). */
 export function updateUser(id, payload) {
   return http.put(`/users/${id}`, withNumbers(payload)).then(unwrap)
-}
-
-export function getProfile() {
-  return http.get('/users/profile').then(unwrap)
-}
-
-/** Solo fullname, email y password son editables por el propio usuario. */
-export function updateProfile(payload) {
-  const body = {}
-  for (const [key, value] of Object.entries(payload)) {
-    if (value !== undefined) body[key] = value
-  }
-  return http.put('/users/profile', body).then(unwrap)
 }

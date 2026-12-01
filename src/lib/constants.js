@@ -19,8 +19,9 @@ export const LICENSE_STATUS_META = {
   3: { label: 'Expirada', tone: 'danger' },
 }
 
-export const ATC_STATUS = { PENDING: 0, HANDLED: 1 }
-export const ATC_STATUS_META = {
+/** Mensajes de soporte (recurso `/atc` del backend). */
+export const SUPPORT_STATUS = { PENDING: 0, HANDLED: 1 }
+export const SUPPORT_STATUS_META = {
   0: { label: 'Pendiente', tone: 'warning' },
   1: { label: 'Atendido', tone: 'success' },
 }
@@ -31,12 +32,17 @@ export const CONTACT_STATUS_META = {
   1: { label: 'Contactado', tone: 'success' },
 }
 
-export const USAGE_TRIGGER_LABEL = {
+/** Motivo por el que la app envió el último snapshot de la instalación (`trigger`). */
+export const SNAPSHOT_TRIGGER_LABEL = {
   patients: 'Nuevo paciente',
   histories: 'Nueva historia',
   users: 'Nuevo usuario',
   pdf: 'PDF generado',
   flush: 'Sincronización',
+  study: 'Estudio',
+  export: 'Exportación',
+  live: 'MediFrame Live',
+  session: 'Sesión',
 }
 
 /** Dictado por voz: estado efectivo que ve la app (`state`) y motivo (`reason_code`). */
@@ -69,7 +75,8 @@ export const VOICE_REPORT_ERROR_LABEL = {
   SESSION_FAILED: 'Falló la sesión',
   VALIDATION_ERROR: 'Datos inválidos',
 }
-export const VOICE_REPORT_LANGUAGE_LABEL = {
+/** Idiomas de la app (UI, documentos y dictado). */
+export const LANGUAGE_LABEL = {
   es: 'Español', en: 'Inglés', pt: 'Portugués', ja: 'Japonés', zh: 'Chino', fr: 'Francés', ru: 'Ruso',
   pl: 'Polaco', hu: 'Húngaro', de: 'Alemán', ar: 'Árabe', it: 'Italiano', he: 'Hebreo',
 }

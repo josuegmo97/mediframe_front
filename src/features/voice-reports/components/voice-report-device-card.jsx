@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import { formatNumber, formatRelative, formatUsd, shortId } from '@/lib/format'
+import { DoctorName } from '@/features/licenses/components/doctor-name'
 import { formatLicenseCode } from '@/lib/license-code'
 import { voiceDeviceLabel } from '../voice-reports.utils'
 import { QuotaBar } from './quota-bar'
@@ -18,7 +19,8 @@ export function VoiceReportDeviceCard({ item }) {
         <VoiceReportStateBadge state={item.state} reasonCode={item.reason_code} />
       </div>
       <p className="mt-2 truncate text-sm text-fg-muted">
-        {item.license ? `${item.license.owner_name || 'Sin nombre'} · ${formatLicenseCode(item.license.code)}` : 'Sin licencia vigente'}
+        <DoctorName entity={item} emptyLabel="Sin licencia vigente" />
+        {item.license && ` · ${formatLicenseCode(item.license.code)}`}
       </p>
       <div className="mt-3 flex items-center justify-between gap-3">
         <QuotaBar quota={item.quota} className="min-w-0 flex-1" />

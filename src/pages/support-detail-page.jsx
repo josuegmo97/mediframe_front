@@ -10,30 +10,38 @@ import { ErrorState } from '@/components/ui/error-state'
 import { PageHeader } from '@/components/ui/page-header'
 import { PageSkeleton } from '@/components/layout/page-skeleton'
 import { useDocumentTitle } from '@/hooks/use-document-title'
-import { useAtcMessageQuery, useUpdateAtcStatus } from '@/features/atc/atc.queries'
-import { AtcStatusBadge } from '@/features/atc/components/atc-status-badge'
+import { useSupportMessageQuery, useUpdateSupportStatus } from '@/features/support/support.queries'
+import { SupportStatusBadge } from '@/features/support/components/support-status-badge'
 import { LicenseStatusBadge } from '@/features/licenses/components/license-status-badge'
 import { useLicensesQuery } from '@/features/licenses/licenses.queries'
-import { ATC_STATUS } from '@/lib/constants'
-import { deviceLabel, normalizeDeviceId } from '@/lib/device-description'
+import { SUPPORT_STATUS } from '@/lib/constants'
+import { normalizeDeviceId, parseDeviceDescription } from '@/lib/device-description'
+import { resolveSupportLicense } from '@/lib/license-resolution'
+import { CandidateLicenses } from '@/features/licenses/components/candidate-licenses'
 import { formatDateTime, formatRelative } from '@/lib/format'
 import { formatLicenseCode } from '@/lib/license-code'
 import { toast, toastApiError } from '@/lib/toast'
 
+function licenseDescription(resolution, loaded, message) {
+  if (!loaded) return 'Cargando licencias…'
+  if (resolution?.source === 'code') return 'Licencia que indicó la app al enviar el mensaje.'
+  if (resolution?.license) return 'Única licencia en uso de este equipo (la app no indicó la licencia).'
+  if (resolution?.license_ambiguous) return 'Este equipo tiene varias licencias en uso y el mensaje no indica cuál; no se asigna ninguna.'
+  return message?.license_code ? 'No se encontró la licencia que indicó la app.' : 'No hay licencia vinculada a este equipo.'
+}
+
 export default function SupportDetailPage() {
   const { id } = useParams()
   const navigate = useNavigate()
-  const query = useAtcMessageQuery(id)
+  const query = useSupportMessageQuery(id)
   const message = query.data
   useDocumentTitle('Mensaje de soporte')
-  const mutation = useUpdateAtcStatus()
-  const licenses = useLicensesQuery({ enabled: false })
+  const mutation = useUpdateSupportStatus()
+  const licenses = useLicensesQuery()
 
-  const license = useMemo(() => {
-    if (!message?.device || !licenses.data) return null
-    const key = normalizeDeviceId(message.device)
-    return licenses.data.find((l) => normalizeDeviceId(l.device) === key) ?? null
-  }, [licenses.data, message])
+  // Por `license_code` del mensaje; por equipo solo si tiene una única licencia en uso (nunca se adivina)
+  const resolution = useMemo(() => (message ? resolveSupportLicense(message, licenses.data) : null), [licenses.data, message])
+  const license = resolution?.license ?? null
 
   if (query.isPending) return <PageSkeleton />
   if (query.isError && !message) {
@@ -43,10 +51,12 @@ export default function SupportDetailPage() {
     return <ErrorState error={query.error} onRetry={() => query.refetch()} />
   }
 
-  const handled = Number(message.status) === ATC_STATUS.HANDLED
+  // Solo el modelo y el nombre del Mac (no del médico); de la licencia resuelta o de una candidata
+  const device = parseDeviceDescription((license ?? resolution?.licenses?.[0])?.device_description)
+  const handled = Number(message.status) === SUPPORT_STATUS.HANDLED
   const toggle = async () => {
     try {
-      await mutation.mutateAsync({ id: message._id, status: handled ? ATC_STATUS.PENDING : ATC_STATUS.HANDLED })
+      await mutation.mutateAsync({ id: message._id, status: handled ? SUPPORT_STATUS.PENDING : SUPPORT_STATUS.HANDLED })
       toast.success(handled ? 'Mensaje marcado como pendiente' : 'Mensaje marcado como atendido')
     } catch (error) {
       toastApiError(error)
@@ -61,7 +71,7 @@ export default function SupportDetailPage() {
         title="Mensaje de soporte"
         meta={
           <span className="flex items-center gap-2">
-            <AtcStatusBadge status={message.status} />
+            <SupportStatusBadge status={message.status} />
             <Badge variant="outline">v{message.version}</Badge>
           </span>
         }
@@ -92,9 +102,11 @@ export default function SupportDetailPage() {
               <DescriptionList
                 columns={1}
                 items={[
-                  { label: 'Identificador', value: message.device, mono: true, copyable: true },
+                  { label: 'Identificador del equipo', value: message.device, mono: true, copyable: true },
+                  { label: 'Identificador de la cuenta', value: message.install_id ?? null, mono: true, copyable: Boolean(message.install_id) },
                   { label: 'Versión de la app', value: message.version },
-                  { label: 'Equipo', value: license ? deviceLabel(license.device_description, null) : null },
+                  { label: 'Modelo', value: device?.modelLabel ?? device?.model ?? null },
+                  { label: 'Nombre del equipo', value: device?.computerName ?? null },
                 ]}
               />
             </CardContent>
@@ -102,8 +114,8 @@ export default function SupportDetailPage() {
 
           <Card>
             <CardHeader>
-              <CardTitle>Licencia del dispositivo</CardTitle>
-              <CardDescription>{licenses.data ? (license ? 'Licencia vinculada a esta Mac.' : 'No hay licencia vinculada a este identificador.') : 'Carga las licencias para vincular el mensaje.'}</CardDescription>
+              <CardTitle>Licencia y médico</CardTitle>
+              <CardDescription>{licenseDescription(resolution, Boolean(licenses.data), message)}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
               {license ? (
@@ -112,7 +124,7 @@ export default function SupportDetailPage() {
                     columns={1}
                     items={[
                       { label: 'Código', value: formatLicenseCode(license.code), mono: true },
-                      { label: 'Propietario', value: license.owner_name },
+                      { label: 'Médico', value: license.owner_name },
                       { label: 'Correo', value: license.owner_email, href: license.owner_email ? `mailto:${license.owner_email}` : undefined },
                       { label: 'Teléfono', value: license.owner_phone, href: license.owner_phone ? `tel:${license.owner_phone}` : undefined },
                     ]}
@@ -124,9 +136,11 @@ export default function SupportDetailPage() {
                     </Button>
                   </div>
                 </>
+              ) : resolution?.license_ambiguous ? (
+                <CandidateLicenses licenses={resolution.licenses} title="Licencias en uso de este equipo" />
               ) : (
                 <Button asChild variant="outline" size="sm">
-                  <Link to={`/licencias?q=${encodeURIComponent(normalizeDeviceId(message.device))}`}>Buscar en licencias</Link>
+                  <Link to={`/licencias?q=${encodeURIComponent(message.license_code || normalizeDeviceId(message.device))}`}>Buscar en licencias</Link>
                 </Button>
               )}
             </CardContent>

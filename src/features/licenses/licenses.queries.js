@@ -93,27 +93,39 @@ export function useDeleteLicense() {
 }
 
 /** Reemplaza la licencia en la lista y en el detalle con la versión devuelta por el backend. */
-function useLicenseUpdate(mutationFn) {
+function applyLicense(queryClient, license) {
+  if (!license?._id) return
+  queryClient.setQueryData(qk.licenses.detail(license._id), license)
+  patchList(queryClient, (licenses) => licenses.map((item) => (item._id === license._id ? license : item)))
+}
+
+/**
+ * Mutación que devuelve `{ license }` y actualiza los caches de licencias.
+ * Base de las mutaciones de pausa (license-access) y de términos (license-terms).
+ */
+export function useLicenseUpdate(mutationFn) {
   const queryClient = useQueryClient()
   return useMutation({
     meta: { silent: true },
     mutationFn,
-    onSuccess: ({ license }) => {
-      if (!license?._id) return
-      queryClient.setQueryData(qk.licenses.detail(license._id), license)
-      patchList(queryClient, (licenses) => licenses.map((item) => (item._id === license._id ? license : item)))
-    },
+    onSuccess: ({ license }) => applyLicense(queryClient, license),
   })
 }
 
-export function useSetLicensePaused() {
-  return useLicenseUpdate(({ id, paused }) => licensesApi.setLicensePaused(id, paused))
-}
-
-export function useRequestLicenseTerms() {
-  return useLicenseUpdate((id) => licensesApi.requestLicenseTerms(id))
-}
-
-export function useCancelLicenseTerms() {
-  return useLicenseUpdate((id) => licensesApi.cancelLicenseTermsRequest(id))
+/**
+ * Corrige los datos del médico (PATCH /licenses/:id/owner). Además de la licencia se refrescan
+ * instalaciones, actividad y dictado, que muestran el nombre del médico resuelto por el backend.
+ */
+export function useUpdateLicenseOwner() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    meta: { silent: true },
+    mutationFn: ({ id, values }) => licensesApi.updateLicenseOwner(id, values),
+    onSuccess: ({ license }) => {
+      applyLicense(queryClient, license)
+      queryClient.invalidateQueries({ queryKey: qk.installations.all })
+      queryClient.invalidateQueries({ queryKey: qk.activity.all })
+      queryClient.invalidateQueries({ queryKey: qk.voiceReports.devices() })
+    },
+  })
 }

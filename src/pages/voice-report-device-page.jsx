@@ -1,3 +1,4 @@
+import { useMemo } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { AlertTriangle, Check, DollarSign, Mic, Timer, Users } from 'lucide-react'
 import { Alert } from '@/components/ui/alert'
@@ -15,7 +16,10 @@ import { VoiceReportDeviceFormCard } from '@/features/voice-reports/components/v
 import { VoiceReportStateBadge } from '@/features/voice-reports/components/voice-report-state-badge'
 import { VoiceReportUsageTable } from '@/features/voice-reports/components/voice-report-usage-table'
 import { useVoiceReportDeviceQuery, useVoiceReportSettingsQuery } from '@/features/voice-reports/voice-reports.queries'
-import { reasonLabel, voiceDeviceLabel } from '@/features/voice-reports/voice-reports.utils'
+import { annotateVoiceDevice, reasonLabel, voiceDeviceLabel } from '@/features/voice-reports/voice-reports.utils'
+import { CandidateLicenses } from '@/features/licenses/components/candidate-licenses'
+import { useLicensesQuery } from '@/features/licenses/licenses.queries'
+import { inUseLicensesByDevice, isLicenseAmbiguous } from '@/lib/license-resolution'
 import { VOICE_REPORT_PERIOD_LABEL } from '@/lib/constants'
 import { normalizeDeviceId, parseDeviceDescription } from '@/lib/device-description'
 import { formatDateTime, formatDuration, formatRelative, formatUsd, formatUtcDate } from '@/lib/format'
@@ -26,7 +30,9 @@ export default function VoiceReportDevicePage() {
   const navigate = useNavigate()
   const query = useVoiceReportDeviceQuery(deviceId)
   const settings = useVoiceReportSettingsQuery()
-  const item = query.data
+  // Con varias licencias en uso en el mismo Mac no se muestra "la" licencia del backend
+  const licenses = useLicensesQuery()
+  const item = useMemo(() => (query.data && licenses.data ? annotateVoiceDevice(query.data, inUseLicensesByDevice(licenses.data)) : query.data), [query.data, licenses.data])
   useDocumentTitle(item ? `Dictado · ${voiceDeviceLabel(item)}` : 'Dictado por voz')
 
   if (query.isPending) return <PageSkeleton />
@@ -38,7 +44,8 @@ export default function VoiceReportDevicePage() {
   }
 
   const usage = item.period_usage ?? {}
-  const device = parseDeviceDescription(item.license?.device_description)
+  const device = parseDeviceDescription((item.license ?? item.licenses?.[0])?.device_description)
+  const ambiguous = isLicenseAmbiguous(item)
   const reason = reasonLabel(item.reason_code)
   const id = normalizeDeviceId(item.device_id)
 
@@ -95,7 +102,9 @@ export default function VoiceReportDevicePage() {
           <Card>
             <CardHeader>
               <CardTitle>Dispositivo y licencia</CardTitle>
-              <CardDescription>{item.license ? 'Licencia vigente vinculada a este equipo.' : 'Sin licencia vigente: la app oculta el dictado aunque esté habilitado.'}</CardDescription>
+              <CardDescription>
+                {item.license ? 'Licencia vigente vinculada a este equipo.' : ambiguous ? 'Mac compartido: varias cuentas tienen licencias en uso en este equipo.' : 'Sin licencia vigente: la app oculta el dictado aunque esté habilitado.'}
+              </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               <DescriptionList
@@ -103,18 +112,21 @@ export default function VoiceReportDevicePage() {
                   { label: 'Identificador', value: id, mono: true, copyable: true, span: true },
                   { label: 'Modelo', value: device?.modelLabel ?? device?.model ?? (device?.isParsed === false ? device.raw : null) },
                   { label: 'Nombre del equipo', value: device?.computerName },
-                  { label: 'Propietario', value: item.license?.owner_name },
+                  { label: 'Médico', value: item.license ? item.license.owner_name : null },
                   { label: 'Correo', value: item.license?.owner_email, href: item.license?.owner_email ? `mailto:${item.license.owner_email}` : undefined },
                   { label: 'Código', value: item.license ? formatLicenseCode(item.license.code) : null, mono: true, copyable: item.license ? formatLicenseCode(item.license.code) : false },
                   { label: 'Expira', value: item.license?.expired_at ? formatDateTime(item.license.expired_at) : null },
                 ]}
               />
+              {ambiguous && <CandidateLicenses licenses={item.licenses} title="Licencias en uso de este equipo" />}
               <div className="flex flex-wrap gap-2">
+                {!ambiguous && (
+                  <Button asChild variant="outline" size="sm">
+                    <Link to={item.license ? (item.license.id ? `/licencias/${item.license.id}` : `/licencias?q=${encodeURIComponent(item.license.code)}`) : `/licencias?q=${encodeURIComponent(id)}`}>{item.license ? 'Ver licencia' : 'Buscar en licencias'}</Link>
+                  </Button>
+                )}
                 <Button asChild variant="outline" size="sm">
-                  <Link to={item.license ? `/licencias?q=${encodeURIComponent(item.license.code)}` : `/licencias?q=${encodeURIComponent(id)}`}>{item.license ? 'Ver licencia' : 'Buscar en licencias'}</Link>
-                </Button>
-                <Button asChild variant="ghost" size="sm">
-                  <Link to={`/instalaciones/${encodeURIComponent(id)}`}>Ver telemetría</Link>
+                  <Link to={`/instalaciones?q=${encodeURIComponent(id)}`}>Ver instalaciones del equipo</Link>
                 </Button>
               </div>
             </CardContent>

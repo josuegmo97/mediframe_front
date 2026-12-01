@@ -7,7 +7,6 @@ export const qk = {
     all: ['users'],
     list: () => ['users', 'list'],
     stats: () => ['users', 'stats'],
-    detail: (id) => ['users', 'detail', id],
   },
   licenses: {
     all: ['licenses'],
@@ -15,20 +14,25 @@ export const qk = {
     stats: () => ['licenses', 'stats'],
     detail: (id) => ['licenses', 'detail', id],
   },
-  atc: {
-    all: ['atc'],
-    list: () => ['atc', 'list'],
-    detail: (id) => ['atc', 'detail', id],
+  support: {
+    all: ['support'],
+    list: () => ['support', 'list'],
+    detail: (id) => ['support', 'detail', id],
   },
-  usage: {
-    all: ['usage'],
-    list: () => ['usage', 'list'],
-    detail: (deviceId) => ['usage', 'detail', deviceId],
+  installations: {
+    all: ['installations'],
+    list: () => ['installations', 'list'],
+    detail: (deviceId) => ['installations', 'detail', deviceId],
+  },
+  // Registro de actividad y resumen por días (paginados/filtrados en el servidor)
+  activity: {
+    all: ['activity'],
+    events: (params) => ['activity', 'events', params],
+    summary: (params) => ['activity', 'summary', params],
   },
   contacts: {
     all: ['contacts'],
     list: () => ['contacts', 'list'],
-    detail: (id) => ['contacts', 'detail', id],
   },
   voiceReports: {
     all: ['voice-reports'],

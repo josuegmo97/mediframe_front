@@ -9,7 +9,7 @@ import { Pagination } from '@/components/ui/pagination'
 import { Select } from '@/components/ui/select'
 import { Tooltip } from '@/components/ui/tooltip'
 import { useListFilters } from '@/hooks/use-list-filters'
-import { DEFAULT_PAGE_SIZE, VOICE_REPORT_ERROR_LABEL, VOICE_REPORT_LANGUAGE_LABEL, VOICE_REPORT_USAGE_STATUS_META } from '@/lib/constants'
+import { DEFAULT_PAGE_SIZE, VOICE_REPORT_ERROR_LABEL, LANGUAGE_LABEL, VOICE_REPORT_USAGE_STATUS_META } from '@/lib/constants'
 import { formatDateTime, formatDuration, formatNumber, formatRelative, formatUsd, shortId } from '@/lib/format'
 import { useVoiceReportDeviceUsageQuery } from '../voice-reports.queries'
 
@@ -29,7 +29,7 @@ function UsageRowCard({ row }) {
         </Badge>
       </div>
       <p className="mt-2 text-sm text-fg-muted">
-        {VOICE_REPORT_LANGUAGE_LABEL[row.language] ?? row.language ?? '—'} · {row.study_type || 'Sin tipo de estudio'} · {formatDuration(row.duration_seconds)}
+        {LANGUAGE_LABEL[row.language] ?? row.language ?? '—'} · {row.study_type || 'Sin tipo de estudio'} · {formatDuration(row.duration_seconds)}
       </p>
       <p className="mt-1 text-xs text-fg-subtle">
         {row.status === 'error' ? VOICE_REPORT_ERROR_LABEL[row.error_code] ?? row.error_code : `${formatNumber(row.input_tokens)} + ${formatNumber(row.output_tokens)} tokens · ${formatUsd(row.cost_usd)}`}
@@ -85,7 +85,7 @@ export function VoiceReportUsageTable({ deviceId }) {
       cell: (row) => (
         <div className="min-w-0">
           <p className="truncate text-fg">{row.study_type || <span className="text-fg-subtle">Sin tipo</span>}</p>
-          <p className="text-xs text-fg-subtle">{VOICE_REPORT_LANGUAGE_LABEL[row.language] ?? row.language ?? '—'} · v{row.app_version}</p>
+          <p className="text-xs text-fg-subtle">{LANGUAGE_LABEL[row.language] ?? row.language ?? '—'} · v{row.app_version}</p>
         </div>
       ),
     },

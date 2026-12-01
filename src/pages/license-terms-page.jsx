@@ -1,16 +1,15 @@
 import { useCallback, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { CheckCircle2, Clock3, Eye, FileCheck2, FileText, KeyRound, MoreHorizontal, RefreshCw, Users, X, XCircle } from 'lucide-react'
+import { CheckCircle2, Clock3, FileCheck2, FileText, KeyRound, Users, X } from 'lucide-react'
 import { Alert } from '@/components/ui/alert'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { DataFreshness } from '@/components/ui/data-freshness'
 import { DataTable } from '@/components/ui/data-table'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { EmptyState } from '@/components/ui/empty-state'
 import { ErrorState } from '@/components/ui/error-state'
 import { PageHeader } from '@/components/ui/page-header'
 import { Pagination } from '@/components/ui/pagination'
+import { RelativeTime } from '@/components/ui/relative-time'
 import { SearchInput } from '@/components/ui/search-input'
 import { Segmented } from '@/components/ui/segmented'
 import { Select } from '@/components/ui/select'
@@ -18,116 +17,20 @@ import { StatTile } from '@/components/ui/stat-tile'
 import { useDocumentTitle } from '@/hooks/use-document-title'
 import { useListFilters } from '@/hooks/use-list-filters'
 import { usePagination } from '@/hooks/use-pagination'
-import { TermsRequestDialog } from '@/features/licenses/components/terms-request-dialog'
-import { TermsTextDialog } from '@/features/licenses/components/terms-text-dialog'
+import { AcceptanceCountBadge, UserTypeBadge } from '@/features/license-terms/components/terms-badges'
+import { AcceptanceCard, TermsLicenseCard } from '@/features/license-terms/components/terms-cards'
+import { TermsRequestDialog } from '@/features/license-terms/components/terms-request-dialog'
+import { TermsRowActions } from '@/features/license-terms/components/terms-row-actions'
+import { TermsTextDialog } from '@/features/license-terms/components/terms-text-dialog'
+import { computeTermsStats, filterTermsLicenses, lastAcceptedAt, termsAcceptanceRows } from '@/features/license-terms/license-terms.utils'
 import { useLicensesQuery } from '@/features/licenses/licenses.queries'
-import { computeTermsStats, currentTermsAcceptances, filterTermsLicenses, termsAcceptanceRows } from '@/features/licenses/licenses.utils'
 import { DEFAULT_PAGE_SIZE, LICENSE_STATUS } from '@/lib/constants'
-import { formatDateTime, formatRelative } from '@/lib/format'
+import { formatDateTime } from '@/lib/format'
 import { formatLicenseCode } from '@/lib/license-code'
 
 const EMPTY = []
 
 const FILTER_DEFAULTS = { vista: 'licencias', q: '', estado: '', tipo: '', pagina: '1', por: String(DEFAULT_PAGE_SIZE) }
-
-function When({ value }) {
-  if (!value) return <span className="text-fg-subtle">—</span>
-  return (
-    <span className="text-fg-muted" title={formatDateTime(value)}>
-      {formatRelative(value)}
-    </span>
-  )
-}
-
-function AcceptanceCountBadge({ license }) {
-  const count = currentTermsAcceptances(license).length
-  if (count === 0) return <Badge variant="warning" dot>Sin aceptar</Badge>
-  return (
-    <Badge variant="success" dot>
-      {count} {count === 1 ? 'aceptación' : 'aceptaciones'}
-    </Badge>
-  )
-}
-
-function lastAcceptedAt(license) {
-  const dates = currentTermsAcceptances(license).map((item) => new Date(item.accepted_at).getTime()).filter(Number.isFinite)
-  return dates.length ? new Date(Math.max(...dates)).toISOString() : null
-}
-
-function UserTypeBadge({ isSubUser }) {
-  return isSubUser ? <Badge variant="neutral">Sub-usuario</Badge> : <Badge variant="info">Titular</Badge>
-}
-
-function TermsRowActions({ license, onAction }) {
-  const navigate = useNavigate()
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon-sm" aria-label={`Acciones para la licencia ${formatLicenseCode(license.code)}`} onClick={(e) => e.stopPropagation()}>
-          <MoreHorizontal />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent onClick={(e) => e.stopPropagation()}>
-        <DropdownMenuItem icon={<Eye />} onSelect={() => navigate(`/licencias/${license._id}`)}>
-          Ver detalle
-        </DropdownMenuItem>
-        <DropdownMenuItem icon={<RefreshCw />} onSelect={() => onAction(license, 'request')}>
-          Volver a solicitar
-        </DropdownMenuItem>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem destructive icon={<XCircle />} onSelect={() => onAction(license, 'cancel')}>
-          Cancelar solicitud
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
-  )
-}
-
-function TermsLicenseCard({ license, onAction }) {
-  const acceptances = currentTermsAcceptances(license)
-  return (
-    <article className="rounded-xl border border-border bg-surface p-4 shadow-card dark:shadow-none">
-      <div className="flex items-start justify-between gap-2">
-        <Link to={`/licencias/${license._id}`} className="min-w-0 flex-1 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50">
-          <p className="font-mono text-base tracking-wider text-fg">{formatLicenseCode(license.code)}</p>
-          <p className="truncate text-sm text-fg-muted">{license.owner_name || 'Sin propietario'}</p>
-        </Link>
-        <TermsRowActions license={license} onAction={onAction} />
-      </div>
-      <div className="mt-2 flex flex-wrap items-center gap-2">
-        <AcceptanceCountBadge license={license} />
-        <span className="text-xs text-fg-subtle">
-          Solicitada <When value={license.terms_requested_at} />
-        </span>
-      </div>
-      {acceptances.length > 0 && (
-        <ul className="mt-3 space-y-1 border-t border-border pt-3 text-sm">
-          {acceptances.map((item, index) => (
-            <li key={`${item.accepted_at}-${index}`} className="flex items-center justify-between gap-2">
-              <span className="truncate text-fg">{item.user_name || 'Usuario sin nombre'}</span>
-              <span className="shrink-0 text-xs text-fg-subtle">{formatDateTime(item.accepted_at)}</span>
-            </li>
-          ))}
-        </ul>
-      )}
-    </article>
-  )
-}
-
-function AcceptanceCard({ row }) {
-  return (
-    <article className="rounded-xl border border-border bg-surface p-4 shadow-card dark:shadow-none">
-      <div className="flex items-start justify-between gap-2">
-        <p className="min-w-0 truncate font-medium text-fg">{row.user_name || 'Usuario sin nombre'}</p>
-        <UserTypeBadge isSubUser={row.is_sub_user} />
-      </div>
-      <p className="mt-1 text-xs text-fg-subtle">{formatDateTime(row.accepted_at)}</p>
-      <Link to={`/licencias/${row.license._id}`} className="mt-2 block font-mono text-sm tracking-wider text-fg-muted hover:text-fg">
-        {formatLicenseCode(row.license.code)}
-      </Link>
-    </article>
-  )
-}
 
 export default function LicenseTermsPage() {
   useDocumentTitle('Términos y condiciones')
@@ -153,9 +56,9 @@ export default function LicenseTermsPage() {
   const requestColumns = [
     { key: 'code', header: 'Código', cell: (license) => <span className="font-mono tracking-wider text-fg">{formatLicenseCode(license.code)}</span> },
     { key: 'owner', header: 'Propietario', hideBelow: 'md', cell: (license) => <span className="block max-w-[14rem] truncate text-fg-muted">{license.owner_name || '—'}</span> },
-    { key: 'requested', header: 'Solicitada', cell: (license) => <When value={license.terms_requested_at} /> },
+    { key: 'requested', header: 'Solicitada', cell: (license) => <RelativeTime value={license.terms_requested_at} /> },
     { key: 'acceptances', header: 'Aceptaciones', cell: (license) => <AcceptanceCountBadge license={license} /> },
-    { key: 'last', header: 'Última aceptación', hideBelow: 'lg', cell: (license) => <When value={lastAcceptedAt(license)} /> },
+    { key: 'last', header: 'Última aceptación', hideBelow: 'lg', cell: (license) => <RelativeTime value={lastAcceptedAt(license)} /> },
     { key: 'actions', header: <span className="sr-only">Acciones</span>, align: 'right', width: 56, cell: (license) => <TermsRowActions license={license} onAction={openAction} /> },
   ]
 

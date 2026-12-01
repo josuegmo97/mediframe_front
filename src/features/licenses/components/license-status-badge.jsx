@@ -1,7 +1,8 @@
 import { Badge } from '@/components/ui/badge'
 import { LICENSE_STATUS } from '@/lib/constants'
 import { effectiveLicenseStatus, licenseDaysRemaining, licenseStatusMeta } from '@/lib/license-code'
-import { isExpiringSoon, isLicensePaused } from '../licenses.utils'
+import { isLicensePaused } from '@/features/license-access/license-access.utils'
+import { isExpiringSoon } from '../licenses.utils'
 
 export function LicenseStatusBadge({ license, showDays = false }) {
   const status = effectiveLicenseStatus(license)

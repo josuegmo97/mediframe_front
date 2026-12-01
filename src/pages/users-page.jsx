@@ -28,7 +28,7 @@ const EMPTY = []
 const FILTER_DEFAULTS = { q: '', estado: '', rol: '', pagina: '1', por: String(DEFAULT_PAGE_SIZE) }
 
 export default function UsersPage() {
-  useDocumentTitle('Usuarios')
+  useDocumentTitle('Usuarios del panel')
   const query = useUsersQuery()
   const users = query.data ?? EMPTY
   const { filters, setFilter, reset, isDirty } = useListFilters(FILTER_DEFAULTS)
@@ -82,8 +82,8 @@ export default function UsersPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Usuarios"
-        description="Cuentas con acceso al panel. Los registros nuevos quedan pendientes hasta que los actives."
+        title="Usuarios del panel"
+        description="Cuentas con acceso a este panel (no son los usuarios de la app de escritorio). Los registros nuevos quedan pendientes hasta que los actives."
         meta={query.isSuccess && <span className="rounded-full bg-surface-2 px-2.5 py-0.5 text-sm tabular-nums text-fg-muted">{formatNumber(users.length)}</span>}
         actions={
           <>
