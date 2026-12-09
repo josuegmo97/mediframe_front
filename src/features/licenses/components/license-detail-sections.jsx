@@ -14,6 +14,7 @@ import { installationKeyOf, installationPath } from '@/lib/installation-key'
 import { lastActivity, liveStatus, recentEventCount } from '@/features/installations/installations.utils'
 import { SupportStatusBadge } from '@/features/support/components/support-status-badge'
 import { LicenseAccessCard } from '@/features/license-access/components/license-access-card'
+import { LicenseModulesCard } from '@/features/modules/components/license-modules-card'
 
 /** Mensajes viejos (sin código de licencia) de un Mac con varias licencias: no se atribuyen. */
 function UnattributedSupport({ count, device }) {
@@ -152,6 +153,8 @@ export function LicenseDetailSections({ license, usage, installationsLoaded, sup
       <VigenciaCard license={license} />
 
       {activated && <LicenseAccessCard license={license} />}
+
+      {status === LICENSE_STATUS.IN_USE && <LicenseModulesCard license={license} />}
 
       <Card>
         <CardHeader className="flex-row items-center gap-3">

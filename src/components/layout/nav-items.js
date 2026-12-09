@@ -1,4 +1,4 @@
-import { Activity, Contact, FileCheck2, KeyRound, LayoutDashboard, LifeBuoy, Mic, MonitorSmartphone, PauseCircle, UserCircle, Users } from 'lucide-react'
+import { Activity, Blocks, Contact, FileCheck2, KeyRound, LayoutDashboard, LifeBuoy, Mic, MonitorSmartphone, PauseCircle, UserCircle, Users } from 'lucide-react'
 
 /**
  * Única fuente de verdad de la navegación, agrupada por secciones (`label: null` = sin título).
@@ -23,6 +23,7 @@ export const NAV_GROUPS = [
       { to: '/licencias', label: 'Licencias', icon: KeyRound, adminOnly: true },
       { to: '/licencias-en-pausa', label: 'Licencias en pausa', icon: PauseCircle, adminOnly: true },
       { to: '/terminos', label: 'Términos y condiciones', icon: FileCheck2, adminOnly: true },
+      { to: '/modulos', label: 'Módulos', icon: Blocks, adminOnly: true },
     ],
   },
   {

@@ -1,6 +1,5 @@
-import { useMemo } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
-import { AlertTriangle, Check, DollarSign, Mic, Timer, Users } from 'lucide-react'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { AlertTriangle, Blocks, Check, DollarSign, Mic, Timer, Users } from 'lucide-react'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -8,45 +7,70 @@ import { DescriptionList } from '@/components/ui/description-list'
 import { EmptyState } from '@/components/ui/empty-state'
 import { ErrorState } from '@/components/ui/error-state'
 import { PageHeader } from '@/components/ui/page-header'
+import { Segmented } from '@/components/ui/segmented'
 import { StatTile } from '@/components/ui/stat-tile'
 import { PageSkeleton } from '@/components/layout/page-skeleton'
 import { useDocumentTitle } from '@/hooks/use-document-title'
-import { QuotaBar } from '@/features/voice-reports/components/quota-bar'
-import { VoiceReportDeviceFormCard } from '@/features/voice-reports/components/voice-report-device-form-card'
-import { VoiceReportStateBadge } from '@/features/voice-reports/components/voice-report-state-badge'
+import { ModuleStateBadge } from '@/features/modules/components/module-state-badge'
+import { DictationModuleCell } from '@/features/voice-reports/components/dictation-module-cell'
 import { VoiceReportUsageTable } from '@/features/voice-reports/components/voice-report-usage-table'
-import { useVoiceReportDeviceQuery, useVoiceReportSettingsQuery } from '@/features/voice-reports/voice-reports.queries'
-import { annotateVoiceDevice, reasonLabel, voiceDeviceLabel } from '@/features/voice-reports/voice-reports.utils'
-import { CandidateLicenses } from '@/features/licenses/components/candidate-licenses'
-import { useLicensesQuery } from '@/features/licenses/licenses.queries'
-import { inUseLicensesByDevice, isLicenseAmbiguous } from '@/lib/license-resolution'
-import { VOICE_REPORT_PERIOD_LABEL } from '@/lib/constants'
+import { useVoiceReportDeviceQuery } from '@/features/voice-reports/voice-reports.queries'
+import { DEFAULT_RANGE_DAYS, RANGE_OPTIONS, modulesPath, parseRangeDays, voiceDeviceLabel } from '@/features/voice-reports/voice-reports.utils'
+import { isLicenseAmbiguous, ownerName } from '@/lib/license-resolution'
 import { normalizeDeviceId, parseDeviceDescription } from '@/lib/device-description'
-import { formatDateTime, formatDuration, formatRelative, formatUsd, formatUtcDate } from '@/lib/format'
+import { formatDateTime, formatDuration, formatRelative, formatUsd } from '@/lib/format'
 import { formatLicenseCode } from '@/lib/license-code'
+
+function LicenseModuleRow({ license }) {
+  const id = license._id ?? license.id
+  return (
+    <li className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
+      <span className="min-w-0">
+        {id ? (
+          <Link to={`/licencias/${id}`} className="block truncate text-fg hover:underline">
+            {ownerName(license) ?? 'Sin nombre'}
+          </Link>
+        ) : (
+          <span className="block truncate text-fg">{ownerName(license) ?? 'Sin nombre'}</span>
+        )}
+        <span className="block font-mono text-xs text-fg-subtle">{formatLicenseCode(license.code)}</span>
+      </span>
+      <ModuleStateBadge state={license.module} className="shrink-0 items-end" />
+    </li>
+  )
+}
 
 export default function VoiceReportDevicePage() {
   const { deviceId } = useParams()
   const navigate = useNavigate()
-  const query = useVoiceReportDeviceQuery(deviceId)
-  const settings = useVoiceReportSettingsQuery()
-  // Con varias licencias en uso en el mismo Mac no se muestra "la" licencia del backend
-  const licenses = useLicensesQuery()
-  const item = useMemo(() => (query.data && licenses.data ? annotateVoiceDevice(query.data, inUseLicensesByDevice(licenses.data)) : query.data), [query.data, licenses.data])
+  const [searchParams, setSearchParams] = useSearchParams()
+  const days = parseRangeDays(searchParams.get('dias'))
+  const setDays = (value) =>
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev)
+        if (Number(value) === DEFAULT_RANGE_DAYS) next.delete('dias')
+        else next.set('dias', value)
+        return next
+      },
+      { replace: true }
+    )
+  const query = useVoiceReportDeviceQuery(deviceId, days)
+  const item = query.data
   useDocumentTitle(item ? `Dictado · ${voiceDeviceLabel(item)}` : 'Dictado por voz')
 
   if (query.isPending) return <PageSkeleton />
   if (query.isError && !item) {
     if (query.error?.isNotFound) {
-      return <EmptyState icon={Mic} title="Dispositivo no encontrado" description="Este identificador no tiene configuración ni dictados." action={<Button variant="outline" onClick={() => navigate('/dictado')}>Volver</Button>} />
+      return <EmptyState icon={Mic} title="Dispositivo no encontrado" description="Este identificador no tiene dictados." action={<Button variant="outline" onClick={() => navigate('/dictado')}>Volver</Button>} />
     }
     return <ErrorState error={query.error} onRetry={() => query.refetch()} />
   }
 
-  const usage = item.period_usage ?? {}
-  const device = parseDeviceDescription((item.license ?? item.licenses?.[0])?.device_description)
+  const usage = item.usage ?? {}
+  const licenses = item.licenses ?? []
+  const device = parseDeviceDescription((item.license ?? licenses[0])?.device_description)
   const ambiguous = isLicenseAmbiguous(item)
-  const reason = reasonLabel(item.reason_code)
   const id = normalizeDeviceId(item.device_id)
 
   return (
@@ -55,19 +79,15 @@ export default function VoiceReportDevicePage() {
         backTo="/dictado"
         backLabel="Dictado por voz"
         title={voiceDeviceLabel(item)}
-        meta={<VoiceReportStateBadge state={item.state} reasonCode={item.reason_code} />}
-        description={usage.last_used_at ? `Último dictado ${formatRelative(usage.last_used_at)}` : 'Sin dictados en el período actual'}
+        meta={<DictationModuleCell item={item} showLink={false} />}
+        description={usage.last_used_at ? `Último dictado ${formatRelative(usage.last_used_at)}` : `Sin dictados en los últimos ${days} días`}
+        actions={<Segmented label="Rango de días" value={String(days)} onValueChange={setDays} options={RANGE_OPTIONS} size="sm" className="w-auto min-w-[15rem]" />}
       />
 
       {query.isError && <Alert variant="warning">No se pudo actualizar el dispositivo. Mostrando datos guardados.</Alert>}
-      {item.state !== 'available' && reason && (
-        <Alert variant={item.state === 'blocked' ? 'danger' : 'info'} title={item.state === 'blocked' ? 'La app muestra el micrófono deshabilitado' : 'La app oculta el micrófono'}>
-          Motivo: {reason}.
-        </Alert>
-      )}
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
-        <StatTile label="Dictados" value={usage.success} icon={Mic} tone="success" />
+        <StatTile label="Dictados" value={usage.success} icon={Mic} tone="success" hint={`Últimos ${days} días`} />
         <StatTile label="Errores" value={usage.errors} icon={AlertTriangle} tone={usage.errors ? 'danger' : 'neutral'} />
         <StatTile label="Costo" value={formatUsd(usage.cost_usd)} icon={DollarSign} tone="warning" />
         <StatTile label="Audio dictado" value={formatDuration(usage.transcription_seconds)} icon={Timer} tone="info" />
@@ -76,62 +96,53 @@ export default function VoiceReportDevicePage() {
       </div>
 
       <div className="grid gap-6 xl:grid-cols-2">
-        <VoiceReportDeviceFormCard item={item} globalLimit={settings.data?.default_limit ?? null} />
-
-        <div className="space-y-6">
-          <Card>
-            <CardHeader>
-              <CardTitle>Cuota del período</CardTitle>
+        <Card>
+          <CardHeader className="flex-row items-center gap-3">
+            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-accent/20 text-fg-muted">
+              <Blocks className="h-4 w-4" aria-hidden="true" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <CardTitle>Módulo de dictado</CardTitle>
               <CardDescription>
-                {VOICE_REPORT_PERIOD_LABEL[item.quota?.period] ?? item.quota?.period} · reinicia el {formatUtcDate(item.quota?.resets_at)}
+                {ambiguous ? 'Mac compartido: cada licencia tiene su propio módulo.' : 'Se activa o apaga por licencia en Módulos.'}
               </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <QuotaBar quota={item.quota} />
-              <DescriptionList
-                columns={3}
-                items={[
-                  { label: 'Límite', value: item.quota?.limit == null ? 'Sin límite' : item.quota.limit, hint: item.limit_override != null ? 'Propio del dispositivo' : 'Global' },
-                  { label: 'Usados', value: item.quota?.used },
-                  { label: 'Restantes', value: item.quota?.limit == null ? 'Sin límite' : item.quota.remaining },
-                ]}
-              />
-            </CardContent>
-          </Card>
+            </div>
+            <Button asChild variant="outline" size="sm" className="shrink-0">
+              <Link to={modulesPath(item)}>Gestionar</Link>
+            </Button>
+          </CardHeader>
+          <CardContent>
+            {licenses.length ? (
+              <ul className="divide-y divide-border rounded-lg border border-border">
+                {licenses.map((license) => (
+                  <LicenseModuleRow key={license.code} license={license} />
+                ))}
+              </ul>
+            ) : (
+              <p className="text-sm text-fg-muted">Sin licencia vigente: la app oculta el dictado.</p>
+            )}
+          </CardContent>
+        </Card>
 
-          <Card>
-            <CardHeader>
-              <CardTitle>Dispositivo y licencia</CardTitle>
-              <CardDescription>
-                {item.license ? 'Licencia vigente vinculada a este equipo.' : ambiguous ? 'Mac compartido: varias cuentas tienen licencias en uso en este equipo.' : 'Sin licencia vigente: la app oculta el dictado aunque esté habilitado.'}
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <DescriptionList
-                items={[
-                  { label: 'Identificador', value: id, mono: true, copyable: true, span: true },
-                  { label: 'Modelo', value: device?.modelLabel ?? device?.model ?? (device?.isParsed === false ? device.raw : null) },
-                  { label: 'Nombre del equipo', value: device?.computerName },
-                  { label: 'Médico', value: item.license ? item.license.owner_name : null },
-                  { label: 'Correo', value: item.license?.owner_email, href: item.license?.owner_email ? `mailto:${item.license.owner_email}` : undefined },
-                  { label: 'Código', value: item.license ? formatLicenseCode(item.license.code) : null, mono: true, copyable: item.license ? formatLicenseCode(item.license.code) : false },
-                  { label: 'Expira', value: item.license?.expired_at ? formatDateTime(item.license.expired_at) : null },
-                ]}
-              />
-              {ambiguous && <CandidateLicenses licenses={item.licenses} title="Licencias en uso de este equipo" />}
-              <div className="flex flex-wrap gap-2">
-                {!ambiguous && (
-                  <Button asChild variant="outline" size="sm">
-                    <Link to={item.license ? (item.license.id ? `/licencias/${item.license.id}` : `/licencias?q=${encodeURIComponent(item.license.code)}`) : `/licencias?q=${encodeURIComponent(id)}`}>{item.license ? 'Ver licencia' : 'Buscar en licencias'}</Link>
-                  </Button>
-                )}
-                <Button asChild variant="outline" size="sm">
-                  <Link to={`/instalaciones?q=${encodeURIComponent(id)}`}>Ver instalaciones del equipo</Link>
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
+        <Card>
+          <CardHeader>
+            <CardTitle>Dispositivo</CardTitle>
+            <CardDescription>Mac donde se dictó.</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <DescriptionList
+              items={[
+                { label: 'Identificador', value: id, mono: true, copyable: true, span: true },
+                { label: 'Modelo', value: device?.modelLabel ?? device?.model ?? (device?.isParsed === false ? device.raw : null) },
+                { label: 'Nombre del equipo', value: device?.computerName },
+                { label: 'Licencia expira', value: !ambiguous && item.license?.expired_at ? formatDateTime(item.license.expired_at) : null },
+              ]}
+            />
+            <Button asChild variant="outline" size="sm">
+              <Link to={`/instalaciones?q=${encodeURIComponent(id)}`}>Ver instalaciones del equipo</Link>
+            </Button>
+          </CardContent>
+        </Card>
       </div>
 
       <VoiceReportUsageTable deviceId={id} />

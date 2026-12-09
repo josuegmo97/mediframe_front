@@ -28,7 +28,6 @@ import { UserStatTiles } from '@/features/users/components/user-stat-tiles'
 import { useUserStatsQuery } from '@/features/users/users.queries'
 import { VoiceReportStatTiles } from '@/features/voice-reports/components/voice-report-stat-tiles'
 import { useVoiceReportDevicesQuery } from '@/features/voice-reports/voice-reports.queries'
-import { computeVoiceStats, mergeVoiceDevices } from '@/features/voice-reports/voice-reports.utils'
 
 const EMPTY = []
 const ACTIVITY_PARAMS = { days: 30 }
@@ -77,7 +76,6 @@ function AdminDashboard({ user }) {
   const models = useMemo(() => deviceModels(licenses), [licenses])
   const recent = useMemo(() => recentlyActive(installationItems, 6), [installationItems])
   const live = useMemo(() => liveAdoption(installationItems), [installationItems])
-  const voiceStats = useMemo(() => (voiceQuery.data ? computeVoiceStats(mergeVoiceDevices(voiceQuery.data, licenses), voiceQuery.data.stats) : undefined), [voiceQuery.data, licenses])
 
   const pendingUsers = userStats.data?.inactive ?? 0
   const allFailed = [userStats, licenseStats, licensesQuery, installationsQuery].every((q) => q.isError && !q.data)
@@ -190,7 +188,7 @@ function AdminDashboard({ user }) {
           >
             Dictado por voz
           </SectionTitle>
-          <VoiceReportStatTiles stats={voiceStats} period={voiceQuery.data?.period} loading={voiceQuery.isPending} />
+          <VoiceReportStatTiles stats={voiceQuery.data?.stats} range={voiceQuery.data?.range} loading={voiceQuery.isPending} />
         </section>
       )}
 

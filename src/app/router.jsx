@@ -22,6 +22,7 @@ const SupportDetailPage = lazy(() => import('@/pages/support-detail-page'))
 const ContactsPage = lazy(() => import('@/pages/contacts-page'))
 const VoiceReportsPage = lazy(() => import('@/pages/voice-reports-page'))
 const VoiceReportDevicePage = lazy(() => import('@/pages/voice-report-device-page'))
+const ModulesPage = lazy(() => import('@/pages/modules-page'))
 
 const redirect = (from, to) => ({ path: from, element: <Navigate to={to} replace /> })
 
@@ -57,6 +58,7 @@ export const router = createBrowserRouter([
               { path: 'soporte', element: <SupportPage />, handle: { title: 'Soporte' } },
               { path: 'soporte/:id', element: <SupportDetailPage />, handle: { title: 'Mensaje de soporte' } },
               { path: 'contactos', element: <ContactsPage />, handle: { title: 'Contactos' } },
+              { path: 'modulos', element: <ModulesPage />, handle: { title: 'Módulos' } },
               { path: 'dictado', element: <VoiceReportsPage />, handle: { title: 'Dictado por voz' } },
               { path: 'dictado/:deviceId', element: <VoiceReportDevicePage />, handle: { title: 'Dispositivo · Dictado por voz' } },
             ],

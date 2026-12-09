@@ -34,11 +34,16 @@ export const qk = {
     all: ['contacts'],
     list: () => ['contacts', 'list'],
   },
+  // Módulos extra por licencia (dictado, live): lista completa, se filtra en cliente
+  modules: {
+    all: ['modules'],
+    list: () => ['modules', 'list'],
+  },
+  // Consumo del dictado: el rango de días lo calcula el servidor
   voiceReports: {
     all: ['voice-reports'],
-    settings: () => ['voice-reports', 'settings'],
-    devices: () => ['voice-reports', 'devices'],
-    device: (deviceId) => ['voice-reports', 'device', deviceId],
+    devices: (days) => ['voice-reports', 'devices', days],
+    device: (deviceId, days) => ['voice-reports', 'device', deviceId, days],
     usage: (deviceId, params) => ['voice-reports', 'usage', deviceId, params],
   },
 }

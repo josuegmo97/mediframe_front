@@ -45,25 +45,20 @@ export const SNAPSHOT_TRIGGER_LABEL = {
   session: 'Sesión',
 }
 
-/** Dictado por voz: estado efectivo que ve la app (`state`) y motivo (`reason_code`). */
+/** Dictado por voz: estado que reporta la app en la telemetría (`features.dictation`). Las apps ≥ 3.5 ya no envían `blocked`. */
 export const VOICE_REPORT_STATE_META = {
   available: { label: 'Disponible', tone: 'success' },
   blocked: { label: 'Bloqueado', tone: 'danger' },
   hidden: { label: 'Oculto', tone: 'neutral' },
 }
-export const VOICE_REPORT_REASON_LABEL = {
-  FEATURE_DISABLED: 'Función apagada globalmente',
-  DEVICE_NOT_ALLOWED: 'Dispositivo no habilitado',
-  LICENSE_INVALID: 'Sin licencia vigente',
-  BLOCKED_BY_ADMIN: 'Bloqueado por el administrador',
-  QUOTA_EXCEEDED: 'Cuota del período agotada',
-}
-export const VOICE_REPORT_PERIOD_LABEL = { monthly: 'Mensual', daily: 'Diario' }
 export const VOICE_REPORT_USAGE_STATUS_META = {
   success: { label: 'Exitoso', tone: 'success' },
   error: { label: 'Error', tone: 'danger' },
 }
+/** Códigos de error de las filas de uso. Los anteriores a los módulos se conservan para el historial. */
 export const VOICE_REPORT_ERROR_LABEL = {
+  MODULE_DISABLED: 'Módulo apagado',
+  MODULE_EXPIRED: 'Período vencido',
   FEATURE_DISABLED: 'Función apagada',
   DEVICE_NOT_ALLOWED: 'Dispositivo no habilitado',
   LICENSE_INVALID: 'Licencia inválida',

@@ -125,7 +125,8 @@ export function useUpdateLicenseOwner() {
       applyLicense(queryClient, license)
       queryClient.invalidateQueries({ queryKey: qk.installations.all })
       queryClient.invalidateQueries({ queryKey: qk.activity.all })
-      queryClient.invalidateQueries({ queryKey: qk.voiceReports.devices() })
+      queryClient.invalidateQueries({ queryKey: qk.voiceReports.all })
+      queryClient.invalidateQueries({ queryKey: qk.modules.all })
     },
   })
 }
