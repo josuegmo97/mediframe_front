@@ -1,25 +1,39 @@
-import { CalendarClock, KeyRound, MonitorPlay, Mic, Music } from 'lucide-react'
+import { Blocks, CalendarClock, CalendarX2, KeyRound } from 'lucide-react'
 import { StatTile } from '@/components/ui/stat-tile'
 
-const ICONS = { dictation: Mic, live: MonitorPlay, music: Music }
-
-const moduleHint = (s) => (s ? `${s.trial} en prueba · ${s.ending_soon} por vencer · ${s.expired} vencidos` : undefined)
-
-/** Licencias en uso, activos por módulo y pruebas por vencer (≤ 3 días). */
-export function ModuleStatTiles({ total, stats, loading, onFilter, activeFilter }) {
-  const endingSoon = stats ? Object.values(stats).reduce((sum, s) => sum + s.ending_soon, 0) : undefined
-  const expired = stats ? Object.values(stats).reduce((sum, s) => sum + s.expired, 0) : undefined
+/**
+ * Resumen del alcance elegido (todos los módulos o uno): siempre cuatro tiles, sin importar
+ * cuántos módulos existan. Cada tile aplica el filtro de estado correspondiente.
+ */
+export function ModuleStatTiles({ summary, module, loading, onFilter, activeFilter }) {
+  const tiles = [
+    { filter: '', label: 'Licencias en uso', value: summary?.total, icon: KeyRound, tone: 'accent', hint: module ? `Alcance: ${module.label}` : 'Todos los módulos' },
+    {
+      filter: 'con',
+      label: module ? `Con ${module.short}` : 'Con módulos',
+      value: summary?.active,
+      icon: module?.icon ?? Blocks,
+      tone: 'success',
+      hint: summary ? `${summary.trial} en prueba` : undefined,
+    },
+    { filter: 'por-vencer', label: 'Por vencer', value: summary?.endingSoon, icon: CalendarClock, tone: summary?.endingSoon ? 'warning' : 'neutral', hint: 'Pruebas con 3 días o menos' },
+    { filter: 'vencidos', label: 'Vencidos', value: summary?.expired, icon: CalendarX2, tone: summary?.expired ? 'danger' : 'neutral', hint: 'Se ocultaron solos al vencer' },
+  ]
   return (
-    <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
-      <StatTile label="Licencias en uso" value={total} icon={KeyRound} tone="accent" loading={loading} hint={expired != null ? `${expired} módulos vencidos` : undefined} onClick={onFilter ? () => onFilter('') : undefined} active={activeFilter === ''} />
-      {[
-        ['dictation', 'Dictado activo'],
-        ['live', 'Live activo'],
-        ['music', 'Música activa'],
-      ].map(([key, label]) => (
-        <StatTile key={key} label={label} value={stats?.[key]?.active} icon={ICONS[key]} tone="success" loading={loading} hint={moduleHint(stats?.[key])} />
+    <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+      {tiles.map((tile) => (
+        <StatTile
+          key={tile.filter || 'all'}
+          label={tile.label}
+          value={tile.value}
+          icon={tile.icon}
+          tone={tile.tone}
+          hint={tile.hint}
+          loading={loading}
+          onClick={onFilter ? () => onFilter(tile.filter) : undefined}
+          active={activeFilter === tile.filter}
+        />
       ))}
-      <StatTile label="Por vencer" value={endingSoon} icon={CalendarClock} tone={endingSoon ? 'warning' : 'neutral'} loading={loading} hint="Pruebas con 3 días o menos" onClick={onFilter ? () => onFilter('por-vencer') : undefined} active={activeFilter === 'por-vencer'} />
     </div>
   )
 }

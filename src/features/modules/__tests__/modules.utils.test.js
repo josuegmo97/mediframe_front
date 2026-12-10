@@ -4,8 +4,14 @@ import {
   caracasDay,
   choiceLastDay,
   choiceToBody,
+  activeModules,
   computeModuleStats,
   filterModuleItems,
+  MODULES,
+  scopeSummary,
+  searchModules,
+  sortByModuleStatus,
+  statusFilterOptions,
   formatCaracasDate,
   initialChoice,
   moduleStatus,
@@ -111,5 +117,66 @@ describe('list helpers', () => {
       live: { active: 1, permanent: 0, trial: 1, ending_soon: 1, expired: 1 },
       music: { active: 0, permanent: 0, trial: 0, ending_soon: 0, expired: 0 },
     })
+  })
+})
+
+describe('catalog and scopes', () => {
+  const items = [
+    { _id: '1', owner_name: 'A', modules: { dictation: permanent, live: trial(2), music: off } },
+    { _id: '2', owner_name: 'B', modules: { dictation: off, live: expired, music: trial(20) } },
+    { _id: '3', owner_name: 'C', modules: { dictation: off, live: off, music: off } },
+    { _id: '4', owner_name: 'D', modules: { dictation: off, live: off, music: permanent } },
+  ]
+  const ids = (list) => list.map((i) => i._id)
+
+  it('every module has what the page needs', () => {
+    for (const m of MODULES) {
+      expect(m).toMatchObject({ key: expect.any(String), label: expect.any(String), short: expect.any(String), description: expect.any(String) })
+      expect(m.icon).toBeTruthy()
+    }
+    expect(new Set(MODULES.map((m) => m.key)).size).toBe(MODULES.length)
+  })
+
+  it('filters by status within the chosen module', () => {
+    expect(ids(filterModuleItems(items, { modulo: 'music', filtro: 'con' }))).toEqual(['2', '4'])
+    expect(ids(filterModuleItems(items, { modulo: 'music', filtro: 'prueba' }))).toEqual(['2'])
+    expect(ids(filterModuleItems(items, { modulo: 'music', filtro: 'sin' }))).toEqual(['1', '3'])
+    expect(ids(filterModuleItems(items, { modulo: 'live', filtro: 'vencidos' }))).toEqual(['2'])
+    // Sin módulo elegido: "sin" = ningún módulo encendido ni vencido.
+    expect(ids(filterModuleItems(items, { filtro: 'sin' }))).toEqual(['3'])
+    expect(ids(filterModuleItems(items, { filtro: 'prueba' }))).toEqual(['1', '2'])
+    // Un módulo desconocido en la URL se trata como "todos".
+    expect(ids(filterModuleItems(items, { modulo: 'nope', filtro: 'con' }))).toEqual(['1', '2', '4'])
+  })
+
+  it('summarizes the scope with the same rules as the filters', () => {
+    expect(scopeSummary(items)).toEqual({ total: 4, active: 3, trial: 2, endingSoon: 1, expired: 1 })
+    expect(scopeSummary(items, 'music')).toEqual({ total: 4, active: 2, trial: 1, endingSoon: 0, expired: 0 })
+  })
+
+  it('labels the status filter for the scope', () => {
+    expect(statusFilterOptions('').find((o) => o.value === 'sin').label).toBe('Sin módulos')
+    expect(statusFilterOptions('music').find((o) => o.value === 'sin').label).toBe('Apagado')
+  })
+
+  it('puts licenses that have the module first, the most urgent on top', () => {
+    expect(ids(sortByModuleStatus(items, 'live'))).toEqual(['1', '2', '3', '4'])
+    expect(ids(sortByModuleStatus(items, 'music'))).toEqual(['2', '4', '1', '3'])
+  })
+
+  it('lists the modules a license has on (or expired), in catalog order', () => {
+    expect(activeModules(items[1].modules).map((e) => [e.module.key, e.status.key])).toEqual([
+      ['live', 'expired'],
+      ['music', 'trial'],
+    ])
+    expect(activeModules(items[2].modules)).toEqual([])
+    expect(activeModules(undefined)).toEqual([])
+  })
+
+  it('searches the catalog by name or description', () => {
+    expect(searchModules('').length).toBe(MODULES.length)
+    expect(searchModules('MÚSICA').map((m) => m.key)).toEqual(['music'])
+    expect(searchModules('red local').map((m) => m.key)).toEqual(['live'])
+    expect(searchModules('zzz')).toEqual([])
   })
 })
