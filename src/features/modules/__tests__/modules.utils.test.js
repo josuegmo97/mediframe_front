@@ -109,6 +109,7 @@ describe('list helpers', () => {
     expect(computeModuleStats(items)).toEqual({
       dictation: { active: 1, permanent: 1, trial: 0, ending_soon: 0, expired: 0 },
       live: { active: 1, permanent: 0, trial: 1, ending_soon: 1, expired: 1 },
+      music: { active: 0, permanent: 0, trial: 0, ending_soon: 0, expired: 0 },
     })
   })
 })

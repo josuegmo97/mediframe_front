@@ -12,6 +12,7 @@ export const ENDING_SOON_DAYS = 3
 export const MODULES = [
   { key: 'dictation', label: 'Dictado por voz', short: 'Dictado' },
   { key: 'live', label: 'Live', short: 'Live' },
+  { key: 'music', label: 'Música', short: 'Música' },
 ]
 
 export const MODULE_LABEL = Object.fromEntries(MODULES.map((m) => [m.key, m.label]))
