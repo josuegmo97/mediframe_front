@@ -7,7 +7,7 @@ import { formatNumber } from '@/lib/format'
 import { ACTIVITY_CATEGORIES } from '../activity-events'
 import { seriesByCategory } from '../activity.utils'
 
-/** Color de cada categoría: las 5 series validadas + gris para "Sistema" (lo menos relevante). */
+/** Color de cada categoría: las 6 series validadas + gris para "Sistema" (lo menos relevante). */
 function categoryColors(theme) {
   return {
     estudios: theme.series[0],
@@ -15,6 +15,7 @@ function categoryColors(theme) {
     documentos: theme.series[2],
     live: theme.series[3],
     dictado: theme.series[4],
+    musica: theme.series[5],
     sistema: theme.subtle,
   }
 }

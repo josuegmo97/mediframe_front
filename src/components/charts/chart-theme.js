@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useTheme } from '@/components/theme/theme-provider'
 
 const VARS = {
-  series: ['--chart-1', '--chart-2', '--chart-3', '--chart-4', '--chart-5'],
+  series: ['--chart-1', '--chart-2', '--chart-3', '--chart-4', '--chart-5', '--chart-6'],
   ramp: ['--chart-ramp-1', '--chart-ramp-2', '--chart-ramp-3'],
   grid: '--chart-grid',
   text: '--fg-muted',

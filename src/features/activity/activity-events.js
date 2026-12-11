@@ -1,7 +1,9 @@
 import {
   CircleArrowUp,
   CircleDot,
+  CirclePause,
   CircleStop,
+  Disc3,
   Download,
   FileDown,
   FileText,
@@ -9,8 +11,10 @@ import {
   FolderPlus,
   DatabaseBackup,
   LogIn,
+  ListMusic,
   LogOut,
   Mic,
+  Music,
   Camera,
   MonitorPlay,
   PlayCircle,
@@ -37,6 +41,7 @@ export const ACTIVITY_CATEGORIES = [
   { key: 'documentos', label: 'Documentos y exportaciones', icon: FileDown },
   { key: 'live', label: 'MediFrame Live', icon: RadioTower },
   { key: 'dictado', label: 'Dictado', icon: Mic },
+  { key: 'musica', label: 'Música', icon: Music },
   { key: 'sistema', label: 'Sistema', icon: Settings2 },
 ]
 
@@ -61,6 +66,10 @@ export const ACTIVITY_EVENT_TYPES = {
   live_viewer_connected: { label: 'Visor conectado', category: 'live', icon: MonitorPlay },
   live_export: { label: 'Descarga desde Live', category: 'live', icon: Download },
   dictation_completed: { label: 'Dictado completado', category: 'dictado', icon: Mic },
+  music_started: { label: 'Música iniciada', category: 'musica', icon: Music },
+  music_stopped: { label: 'Música detenida', category: 'musica', icon: CirclePause },
+  music_track_picked: { label: 'Canción elegida', category: 'musica', icon: ListMusic },
+  music_genre_selected: { label: 'Género elegido', category: 'musica', icon: Disc3 },
   app_updated: { label: 'App actualizada', category: 'sistema', icon: CircleArrowUp },
 }
 
@@ -121,10 +130,25 @@ const STOP_REASON_LABEL = {
   app_quit: 'al cerrar la app',
   quit: 'al cerrar la app',
   logout: 'al cerrar sesión',
+  account_changed: 'al cambiar de cuenta',
+  module_off: 'al desactivar el módulo',
   disabled: 'al desactivar Live',
   network: 'por cambio de red',
   network_lost: 'por cambio de red',
   error: 'por un error',
+}
+
+/** Géneros de la música de fondo (claves de `assets/music/tracks.json` en la app). */
+const GENRE_LABEL = {
+  all: 'Todos los géneros',
+  lofi: 'Lo-fi',
+  jazz: 'Jazz',
+  blues: 'Blues',
+  latin: 'Latina',
+  upbeat: 'Animada',
+  classical: 'Clásica',
+  piano: 'Piano',
+  acoustic: 'Acústica',
 }
 
 const num = (value) => (typeof value === 'number' && Number.isFinite(value) ? value : null)
@@ -139,6 +163,13 @@ const count = (value, singular, plural) => {
   return n == null ? null : `${formatNumber(n)} ${pluralize(n, singular, plural)}`
 }
 const join = (parts) => parts.filter(Boolean).join(' · ')
+/** "Unwind (Lo-fi)"; el id de la pista si no llegó el título. */
+const song = (title, track, genre) => {
+  const name = str(title) ?? str(track)
+  if (!name) return null
+  const g = fromMap(GENRE_LABEL, genre)
+  return g ? `${name} (${g})` : name
+}
 
 const DESCRIBERS = {
   app_opened: (p) => (num(p.startup_ms) != null ? `Arranque en ${new Intl.NumberFormat('es', { maximumFractionDigits: 1 }).format(p.startup_ms / 1000)} s` : ''),
@@ -178,6 +209,20 @@ const DESCRIBERS = {
   live_export: (p) => fromMap(FORMAT_LABEL, p.kind) ?? '',
   dictation_completed: (p) =>
     join([num(p.seconds) != null ? formatShortDuration(p.seconds) : null, typeof p.improved === 'boolean' ? (p.improved ? 'Redactado' : 'Texto literal') : null]),
+  music_started: (p) =>
+    join([song(p.title, p.track, p.genre), p.shuffle === true ? 'aleatorio' : null, num(p.volume) != null ? `volumen ${formatNumber(p.volume)} %` : null]),
+  music_stopped: (p) => {
+    const top = song(p.top_title, p.top_track, p.top_genre)
+    return join([
+      num(p.listened_s) != null ? `Escuchó ${formatShortDuration(p.listened_s)}` : null,
+      num(p.tracks) != null ? count(p.tracks, 'canción', 'canciones') : null,
+      num(p.skips) ? count(p.skips, 'salto', 'saltos') : null,
+      top ? `más escuchada: ${top}` : null,
+      fromMap(STOP_REASON_LABEL, p.reason),
+    ])
+  },
+  music_track_picked: (p) => song(p.title, p.track, p.genre) ?? '',
+  music_genre_selected: (p) => fromMap(GENRE_LABEL, p.genre) ?? '',
 }
 
 /**

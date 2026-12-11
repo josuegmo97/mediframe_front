@@ -18,6 +18,7 @@ describe('event catalog', () => {
       'app_opened', 'app_closed', 'app_updated', 'session_started', 'session_ended', 'patient_created', 'history_created',
       'study_started', 'study_ended', 'document_exported', 'study_exported', 'backup_exported', 'live_enabled', 'live_disabled',
       'live_started', 'live_stopped', 'live_viewer_connected', 'live_export', 'dictation_completed',
+      'music_started', 'music_stopped', 'music_track_picked', 'music_genre_selected',
     ]
     expect(Object.keys(ACTIVITY_EVENT_TYPES).sort()).toEqual([...contract].sort())
   })
@@ -30,17 +31,19 @@ describe('event catalog', () => {
 
   it('lists the types of a category in catalog order', () => {
     expect(eventTypesOf('dictado')).toEqual(['dictation_completed'])
+    expect(eventTypesOf('musica')).toEqual(['music_started', 'music_stopped', 'music_track_picked', 'music_genre_selected'])
     expect(eventTypesOf('estudios')).toEqual(['patient_created', 'history_created', 'study_started', 'study_ended'])
     expect(eventTypesOf('nope')).toEqual([])
   })
 
   it('sums counts per category, unknown types into "sistema"', () => {
-    expect(totalsByCategory({ study_ended: 3, study_started: 2, live_started: 1, mystery: 4, bad: 'x' })).toEqual({
+    expect(totalsByCategory({ study_ended: 3, study_started: 2, live_started: 1, music_stopped: 2, mystery: 4, bad: 'x' })).toEqual({
       sesiones: 0,
       estudios: 5,
       documentos: 0,
       live: 1,
       dictado: 0,
+      musica: 2,
       sistema: 4,
     })
     expect(totalsByCategory(null).estudios).toBe(0)
@@ -67,6 +70,19 @@ describe('describeEvent', () => {
     expect(describeEvent(ev('live_started', { port: 8787, network: 'wifi' }))).toBe('Wi-Fi · puerto 8787')
     expect(describeEvent(ev('live_stopped', { uptime_s: 3720, reason: 'user' }))).toBe('Encendido 1 h 02 min · por el usuario')
     expect(describeEvent(ev('live_export', { kind: 'docx' }))).toBe('Word')
+  })
+
+  it('summarizes background music events', () => {
+    expect(describeEvent(ev('music_started', { track: 'unwind-lofi', title: 'Unwind', genre: 'lofi', shuffle: true, volume: 35 }))).toBe(
+      'Unwind (Lo-fi) · aleatorio · volumen 35 %',
+    )
+    expect(
+      describeEvent(ev('music_stopped', { listened_s: 3720, tracks: 18, skips: 3, top_track: 'jazz-slower', top_title: 'Jazz Slower', top_genre: 'jazz', reason: 'logout' })),
+    ).toBe('Escuchó 1 h 02 min · 18 canciones · 3 saltos · más escuchada: Jazz Slower (Jazz) · al cerrar sesión')
+    expect(describeEvent(ev('music_stopped', { listened_s: 40, tracks: 1, skips: 0, reason: 'module_off' }))).toBe('Escuchó 40 s · 1 canción · al desactivar el módulo')
+    expect(describeEvent(ev('music_track_picked', { track: 'busted-guitar-jazz-2', genre: 'jazz' }))).toBe('busted-guitar-jazz-2 (Jazz)')
+    expect(describeEvent(ev('music_genre_selected', { genre: 'all' }))).toBe('Todos los géneros')
+    expect(describeEvent(ev('music_genre_selected', { genre: 'reggaeton' }))).toBe('reggaeton')
   })
 
   it('summarizes app and session events', () => {

@@ -43,6 +43,7 @@
   --chart-3: 201 122 21;     /* #C97A15 naranja */
   --chart-4: 123 94 167;     /* #7B5EA7 violeta */
   --chart-5: 201 48 44;      /* #C9302C rojo */
+  --chart-6: 0 137 123;      /* #00897B verde azulado (música; validada en orden de series) */
   /* Rampa ordinal de un solo tono para el donut de estados (validada con --ordinal) */
   --chart-ramp-1: 143 176 110;  /* #8FB06E */
   --chart-ramp-2: 95 140 58;    /* #5F8C3A */
@@ -86,6 +87,7 @@
   --chart-3: 201 130 36;     /* #C98224 */
   --chart-4: 138 120 194;    /* #8A78C2 */
   --chart-5: 214 90 86;      /* #D65A56 */
+  --chart-6: 38 166 154;     /* #26A69A */
   --chart-ramp-1: 201 221 179;  /* #C9DDB3 */
   --chart-ramp-2: 143 181 106;  /* #8FB56A */
   --chart-ramp-3: 92 127 60;    /* #5C7F3C */

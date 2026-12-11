@@ -7,6 +7,7 @@ const CATEGORY_TONE = {
   documentos: 'bg-warning/15 text-warning-fg dark:text-warning',
   live: 'bg-accent/25 text-fg',
   dictado: 'bg-danger/10 text-danger-text',
+  musica: 'bg-chart-6/15 text-chart-6',
   sistema: 'bg-surface-2 text-fg-muted',
 }
 
